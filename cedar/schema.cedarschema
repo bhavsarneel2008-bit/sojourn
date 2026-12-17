@@ -1,0 +1,51 @@
+namespace Sojourn {
+  entity Operator = {
+    operatorId: String,
+    assignedFacilityId: String,
+    active: Bool,
+    simulatedIdentity: Bool,
+  };
+
+  entity FamilyGroup = {
+    referralId: String,
+    headcount: Long,
+    hasWomenOrChildren: Bool,
+    soloMale: Bool,
+    elderlyPresent: Bool,
+    wheelchairRequired: Bool,
+    budgetCapInr: Long,
+  };
+
+  entity Facility = {
+    facilityId: String,
+    acceptingRequests: Bool,
+    admissionPolicyStatus: String,
+    freshnessStatus: String,
+    verifiedAvailableBeds: Long,
+    maxChargeInr: Long,
+    allowsWomenAndChildren: Bool,
+    allowsSoloMale: Bool,
+    maleOnly: Bool,
+    wheelchairAccessibleVerified: Bool,
+    elderlyFriendlyVerified: Bool,
+  };
+
+  action "AdmitFamily" appliesTo {
+    principal: [FamilyGroup],
+    resource: [Facility],
+    context: {
+      requestedHeadcount: Long,
+      budgetCapInr: Long,
+      requiresWomenOrChildren: Bool,
+      isSoloMale: Bool,
+      requiresWheelchair: Bool,
+      requiresElderlySupport: Bool,
+    }
+  };
+
+  action "AcceptAttempt", "RejectAttempt", "PauseIntake", "VerifyCapacity", "ConfirmArrival" appliesTo {
+    principal: [Operator],
+    resource: [Facility],
+    context: {}
+  };
+}

@@ -1,0 +1,253 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Sojourn — Confirmed-placement and accommodation referral system for families
+  accompanying hospital patients during winter.
+
+Globals:
+  Function:
+    Timeout: 15
+    MemorySize: 256
+    Runtime: python3.12
+    CodeUri: backend/
+    Environment:
+      Variables:
+        DYNAMODB_ENDPOINT_URL: http://dynamodb-local:8000
+        FACILITIES_TABLE: sojourn-facilities
+        REFERRALS_TABLE: sojourn-referrals
+        ATTEMPTS_TABLE: sojourn-attempts
+        AUDIT_EVENTS_TABLE: sojourn-audit-events
+        DEMO_TIMEOUT_SECONDS: "10"
+        PROD_TIMEOUT_SECONDS: "300"
+  Api:
+    Cors:
+      AllowMethods: "'GET,POST,PATCH,OPTIONS'"
+      AllowHeaders: "'Content-Type,X-Operator-Id,X-Request-Id'"
+      AllowOrigin: "'http://localhost:5173'"
+
+Resources:
+  SojournApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: local
+
+  FacilitiesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: sojourn.handlers.api.facilities_handler
+      Events:
+        ListFacilities:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /facilities
+            Method: GET
+        VerifyCapacity:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /facilities/{facilityId}/verify
+            Method: POST
+        PauseIntake:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /facilities/{facilityId}/pause
+            Method: POST
+
+  ReferralsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: sojourn.handlers.api.referrals_handler
+      Events:
+        CreateReferral:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /referrals
+            Method: POST
+        ListReferrals:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /referrals
+            Method: GET
+        GetReferral:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /referrals/{referralId}
+            Method: GET
+        CancelReferral:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /referrals/{referralId}/cancel
+            Method: POST
+        TickTimeout:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /referrals/{referralId}/tick
+            Method: POST
+        VerifyArrival:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /referrals/{referralId}/arrive
+            Method: POST
+        MarkNoShow:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /referrals/{referralId}/no-show
+            Method: POST
+
+  AttemptsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: sojourn.handlers.api.attempts_handler
+      Events:
+        ListFacilityAttempts:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /facilities/{facilityId}/attempts
+            Method: GET
+        AcceptAttempt:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /attempts/{attemptId}/accept
+            Method: POST
+        RejectAttempt:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /attempts/{attemptId}/reject
+            Method: POST
+
+  OpsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: sojourn.handlers.api.ops_handler
+      Events:
+        GetMetrics:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /ops/metrics
+            Method: GET
+        GetAudit:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /ops/audit
+            Method: GET
+        GetInspector:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /ops/inspector
+            Method: GET
+        ResetDemo:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SojournApi
+            Path: /ops/reset
+            Method: POST
+
+  FacilitiesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: sojourn-facilities
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: facilityId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: facilityId
+          KeyType: HASH
+
+  ReferralsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: sojourn-referrals
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: referralId
+          AttributeType: S
+        - AttributeName: referralCode
+          AttributeType: S
+      KeySchema:
+        - AttributeName: referralId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: referralCode-index
+          KeySchema:
+            - AttributeName: referralCode
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  AttemptsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: sojourn-attempts
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: attemptId
+          AttributeType: S
+        - AttributeName: facilityId
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+        - AttributeName: referralId
+          AttributeType: S
+        - AttributeName: sequence
+          AttributeType: N
+      KeySchema:
+        - AttributeName: attemptId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: facility-status-index
+          KeySchema:
+            - AttributeName: facilityId
+              KeyType: HASH
+            - AttributeName: status
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: referral-sequence-index
+          KeySchema:
+            - AttributeName: referralId
+              KeyType: HASH
+            - AttributeName: sequence
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  AuditEventsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: sojourn-audit-events
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: eventId
+          AttributeType: S
+        - AttributeName: referralId
+          AttributeType: S
+        - AttributeName: timestamp
+          AttributeType: S
+      KeySchema:
+        - AttributeName: eventId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: referral-timestamp-index
+          KeySchema:
+            - AttributeName: referralId
+              KeyType: HASH
+            - AttributeName: timestamp
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
