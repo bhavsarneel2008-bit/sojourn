@@ -60,7 +60,7 @@ export const OverviewView: React.FC<Props> = ({ lang, onStartTriage, onOpenOpera
             <ol className="space-y-3">
               {[
                 { label: 'Need identified', state: 'CREATED', tone: 'bg-[#F3EFE6] text-[#161B22]' },
-                { label: 'Cedar policy & freshness gate', state: 'MATCHING', tone: 'bg-[#F3EFE6] text-[#161B22]' },
+                { label: 'Cedar policy & freshness gate (in-process)', state: 'EVALUATION', tone: 'bg-[#FAF8F4] text-[#4A525E] border border-[#E6E1D6]' },
                 { label: 'Timed operator request', state: 'ATTEMPTING', tone: 'bg-amber-50 text-amber-900 border border-amber-200' },
                 { label: 'Operator acceptance & bed lock', state: 'CONFIRMED', tone: 'bg-teal-50 text-teal-900 border border-teal-200' },
                 { label: 'QR pass & arrival check-in', state: 'ADMITTED', tone: 'bg-teal-700 text-white' },

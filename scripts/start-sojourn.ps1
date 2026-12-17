@@ -6,6 +6,9 @@ $ViteBin = Join-Path $Root "frontend\node_modules\vite\bin\vite.js"
 $FrontendDir = Join-Path $Root "frontend"
 $PidFile = Join-Path $Root ".sojourn-pids.json"
 
+$BackendPort = if ($env:SOJOURN_BACKEND_PORT) { [int]$env:SOJOURN_BACKEND_PORT } else { 8001 }
+$FrontendPort = if ($env:SOJOURN_FRONTEND_PORT) { [int]$env:SOJOURN_FRONTEND_PORT } else { 5173 }
+
 $BackendOutLog = Join-Path $Root ".sojourn-backend.out.log"
 $BackendErrLog = Join-Path $Root ".sojourn-backend.err.log"
 $FrontendOutLog = Join-Path $Root ".sojourn-frontend.out.log"
@@ -37,7 +40,7 @@ function Cleanup-OnFailure {
 
 try {
     $backendProc = Start-Process -FilePath $Python `
-        -ArgumentList "-m", "uvicorn", "backend.local_server:app", "--host", "127.0.0.1", "--port", "8001" `
+        -ArgumentList "-m", "uvicorn", "backend.local_server:app", "--host", "127.0.0.1", "--port", "$BackendPort" `
         -WorkingDirectory $Root `
         -RedirectStandardOutput $BackendOutLog `
         -RedirectStandardError $BackendErrLog `
@@ -45,7 +48,7 @@ try {
         -WindowStyle Hidden
 
     $frontendProc = Start-Process -FilePath "node.exe" `
-        -ArgumentList "`"$ViteBin`"", "--host", "127.0.0.1", "--port", "5173" `
+        -ArgumentList "`"$ViteBin`"", "--host", "127.0.0.1", "--port", "$FrontendPort" `
         -WorkingDirectory $FrontendDir `
         -RedirectStandardOutput $FrontendOutLog `
         -RedirectStandardError $FrontendErrLog `
@@ -75,7 +78,7 @@ try {
             throw "Backend exited early with code $($backendProc.ExitCode). See $BackendErrLog"
         }
         try {
-            $resp = Invoke-RestMethod -Uri "http://127.0.0.1:8001/health" -TimeoutSec 2
+            $resp = Invoke-RestMethod -Uri "http://127.0.0.1:$BackendPort/health" -TimeoutSec 2
             if ($resp.status -eq "ok") {
                 $healthy = $true
                 break
@@ -85,7 +88,7 @@ try {
         }
     }
     if (-not $healthy) {
-        throw "Backend failed readiness check within 30s on http://127.0.0.1:8001/health. See $BackendErrLog"
+        throw "Backend failed readiness check within 30s on http://127.0.0.1:$BackendPort/health. See $BackendErrLog"
     }
 
     # Hard 30-second deadline for frontend readiness
@@ -96,7 +99,7 @@ try {
             throw "Frontend exited early with code $($frontendProc.ExitCode). See $FrontendErrLog"
         }
         try {
-            $res = Invoke-WebRequest -Uri "http://127.0.0.1:5173/" -UseBasicParsing -TimeoutSec 2
+            $res = Invoke-WebRequest -Uri "http://127.0.0.1:$FrontendPort/" -UseBasicParsing -TimeoutSec 2
             if ($res.StatusCode -eq 200) {
                 $uiReady = $true
                 break
@@ -106,12 +109,12 @@ try {
         }
     }
     if (-not $uiReady) {
-        throw "Frontend failed readiness check within 30s on http://127.0.0.1:5173/. See $FrontendErrLog"
+        throw "Frontend failed readiness check within 30s on http://127.0.0.1:$FrontendPort/. See $FrontendErrLog"
     }
 
     Write-Host "Sojourn is running locally (Windows-native mode):" -ForegroundColor Green
-    Write-Host "  Frontend UI : http://127.0.0.1:5173"
-    Write-Host "  Backend API : http://127.0.0.1:8001"
+    Write-Host "  Frontend UI : http://127.0.0.1:$FrontendPort"
+    Write-Host "  Backend API : http://127.0.0.1:$BackendPort"
     Write-Host "  PIDs saved  : $PidFile"
     Write-Host "  Logs        : $Root\.sojourn-*.log"
     Write-Host "  Stop command: .\scripts\stop-sojourn.cmd"

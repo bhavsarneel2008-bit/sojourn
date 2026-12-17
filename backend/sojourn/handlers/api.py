@@ -168,6 +168,40 @@ def facilities_handler(event: dict[str, Any], context: Any = None) -> dict[str, 
         return _handle_error(exc)
 
 
+def _redact_referral_for_lookup(ref_dict: dict[str, Any]) -> dict[str, Any]:
+    """Minimize exposed fields on unauthenticated GET /referrals/{id} lookup."""
+    status = ref_dict.get("status")
+    return {
+        "referralId": ref_dict.get("referralId"),
+        "referralCode": ref_dict.get("referralCode") if status in {"CONFIRMED", "ADMITTED"} else None,
+        "status": status,
+        "headcount": ref_dict.get("headcount"),
+        "budgetCapInr": ref_dict.get("budgetCapInr"),
+        "activeAttemptId": ref_dict.get("activeAttemptId"),
+        "confirmedFacilityId": ref_dict.get("confirmedFacilityId"),
+        "triedFacilityIds": ref_dict.get("triedFacilityIds", []),
+        "createdAt": ref_dict.get("createdAt"),
+        "updatedAt": ref_dict.get("updatedAt"),
+        "admittedAt": ref_dict.get("admittedAt"),
+        "version": ref_dict.get("version"),
+    }
+
+
+def _redact_attempt_for_lookup(att_dict: dict[str, Any]) -> dict[str, Any]:
+    """Strip operator identity and group-composition booleans from lookup responses."""
+    return {
+        "attemptId": att_dict.get("attemptId"),
+        "referralId": att_dict.get("referralId"),
+        "facilityId": att_dict.get("facilityId"),
+        "sequence": att_dict.get("sequence"),
+        "status": att_dict.get("status"),
+        "rejectReason": att_dict.get("rejectReason"),
+        "createdAt": att_dict.get("createdAt"),
+        "expiresAt": att_dict.get("expiresAt"),
+        "expiresAtEpochMs": att_dict.get("expiresAtEpochMs"),
+    }
+
+
 def referrals_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
     if event.get("httpMethod") == "OPTIONS":
         return _response(200, {"ok": True})
@@ -192,15 +226,15 @@ def referrals_handler(event: dict[str, Any], context: Any = None) -> dict[str, A
 
         if method == "GET" and path.rstrip("/") == "/referrals":
             refs = repo.list_referrals()
-            return _response(200, {"referrals": [r.model_dump(mode="json") for r in refs]})
+            return _response(200, {"referrals": [_redact_referral_for_lookup(r.model_dump(mode="json")) for r in refs]})
 
         referral_id = path_params.get("referralId")
         if method == "GET" and referral_id:
             ref = repo.get_referral(referral_id)
             attempts = repo.list_attempts_for_referral(referral_id)
             return _response(200, {
-                "referral": ref.model_dump(mode="json"),
-                "attempts": [a.model_dump(mode="json") for a in attempts],
+                "referral": _redact_referral_for_lookup(ref.model_dump(mode="json")),
+                "attempts": [_redact_attempt_for_lookup(a.model_dump(mode="json")) for a in attempts],
             })
 
         if method == "POST" and referral_id and path.endswith("/tick"):

@@ -5,10 +5,10 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: '127.0.0.1',
-    port: 5173,
+    port: Number(process.env.SOJOURN_FRONTEND_PORT || 5173),
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8001',
+        target: `http://127.0.0.1:${process.env.SOJOURN_BACKEND_PORT || 8001}`,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
