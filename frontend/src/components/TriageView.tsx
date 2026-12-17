@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   Accessibility,
   AlertTriangle,
   Clock,
+  Footprints,
   HeartHandshake,
   MapPin,
   Minus,
@@ -16,7 +18,7 @@ import {
 import { api } from '../api/client';
 import { t } from '../i18n/translations';
 import type { Attempt, Facility, Language, Referral } from '../types/sojourn';
-import { AlertBanner, ConfirmDialog, FreshnessBadge, StatusBadge } from './ui/Primitives';
+import { AlertBanner, ConfirmDialog, FreshnessBadge, SOJOURN_EASE, StatusBadge } from './ui/Primitives';
 
 interface Props {
   lang: Language;
@@ -144,17 +146,25 @@ export const TriageView: React.FC<Props> = ({
     const remainingSec = pendingAttempt
       ? Math.max(0, Math.ceil((pendingAttempt.expiresAtEpochMs - nowMs) / 1000))
       : 0;
+    const isConfirmedPass =
+      (activeReferral.status === 'CONFIRMED' || activeReferral.status === 'ADMITTED') &&
+      Boolean(activeReferral.confirmedFacilityId);
 
     return (
-      <div className="max-w-3xl mx-auto space-y-6">
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: SOJOURN_EASE }}
+        className="max-w-4xl mx-auto space-y-6"
+      >
         {error && <AlertBanner variant="error" message={error} />}
 
-        <div className="rounded-2xl bg-white border border-[#E6E1D6] p-6 sm:p-8 space-y-6 shadow-sm">
+        <div className="rounded-2xl bg-white border border-[#E5E0D8] p-6 sm:p-8 space-y-6 shadow-editorial">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
-              <p className="text-sm font-mono text-[#5E6773]">{activeReferral.referralId}</p>
-              <h2 className="text-2xl font-semibold text-[#161B22] mt-1">
-                {activeReferral.status === 'CONFIRMED' || activeReferral.status === 'ADMITTED'
+              <p className="text-xs font-mono text-[#57534E]">{activeReferral.referralId}</p>
+              <h2 className="font-serif text-3xl font-normal tracking-[-0.02em] text-[#111110] mt-1">
+                {isConfirmedPass
                   ? t(lang, 'referralPass')
                   : activeReferral.status === 'EXHAUSTED'
                   ? t(lang, 'exhaustedTitle')
@@ -166,11 +176,11 @@ export const TriageView: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Confirmed QR Pass */}
-          {(activeReferral.status === 'CONFIRMED' || activeReferral.status === 'ADMITTED') &&
-            activeReferral.confirmedFacilityId && (
-              <div className="rounded-2xl bg-teal-50/70 border border-teal-300 p-6 flex flex-col sm:flex-row items-center gap-6">
-                <div className="bg-white p-3.5 rounded-xl border border-teal-200 shrink-0" aria-label="Referral QR Code">
+          {/* Boarding-Pass Styled QR Referral Pass (ONLY when CONFIRMED or ADMITTED) */}
+          {isConfirmedPass && activeReferral.confirmedFacilityId && (
+            <div className="rounded-2xl bg-[#CCFBF1]/45 border border-[#0F766E]/35 overflow-hidden">
+              <div className="p-6 flex flex-col md:flex-row items-center gap-6">
+                <div className="bg-white p-3.5 rounded-xl border border-[#0F766E]/25 shrink-0 shadow-sm" aria-label="Referral QR Code">
                   <QRCodeSVG
                     value={JSON.stringify({
                       referralId: activeReferral.referralId,
@@ -180,21 +190,25 @@ export const TriageView: React.FC<Props> = ({
                     size={136}
                   />
                 </div>
-                <div className="space-y-2 text-center sm:text-left">
-                  <p className="text-sm font-medium text-teal-900">{t(lang, 'referralCode')}</p>
-                  <p className="text-3xl font-mono font-bold tracking-wider text-teal-800 tabular-nums">
+                <div className="hidden md:block self-stretch border-l border-dashed border-[#0F766E]/35" aria-hidden="true" />
+                <div className="space-y-2 text-center md:text-left flex-1">
+                  <p className="text-xs font-mono uppercase tracking-wider text-[#0F766E]">
+                    {t(lang, 'referralCode')}
+                  </p>
+                  <p className="text-3xl sm:text-4xl font-mono font-bold tracking-wider text-[#0F766E] tabular-nums">
                     {activeReferral.referralCode}
                   </p>
-                  <p className="text-base font-semibold text-[#161B22]">
+                  <p className="text-base font-semibold text-[#111110]">
                     {facilityName(activeReferral.confirmedFacilityId)}
                   </p>
-                  <p className="text-sm text-[#4A525E]">
+                  <p className="text-sm text-[#57534E] font-mono tabular-nums">
                     {activeReferral.headcount} bed(s) · Max ₹{activeReferral.budgetCapInr}
                   </p>
-                  <p className="text-sm text-teal-900 pt-1">{t(lang, 'nextStepConfirmed')}</p>
+                  <p className="text-sm text-[#0F766E] pt-1">{t(lang, 'nextStepConfirmed')}</p>
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
           {activeReferral.status === 'EXHAUSTED' && (
             <AlertBanner variant="error" message={t(lang, 'exhaustedDesc')} />
@@ -202,27 +216,27 @@ export const TriageView: React.FC<Props> = ({
 
           {pendingAttempt && (
             <div
-              className="rounded-2xl bg-amber-50 border border-amber-300 p-5 flex items-center justify-between gap-4"
+              className="rounded-2xl bg-[#FEF3C7]/60 border border-[#B45309]/30 p-5 flex items-center justify-between gap-4"
               aria-live="polite"
             >
               <div className="flex items-start gap-3">
-                <Clock className="w-5 h-5 text-amber-800 shrink-0 mt-0.5" aria-hidden="true" />
+                <Clock className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
-                  <p className="text-base font-semibold text-[#161B22]">
+                  <p className="text-base font-semibold text-[#111110]">
                     {facilityName(pendingAttempt.facilityId)}
                   </p>
-                  <p className="text-sm text-amber-900">
+                  <p className="text-sm text-[#B45309]">
                     Attempt #{pendingAttempt.sequence} · Awaiting operator confirmation ({remainingSec}s remaining)
                   </p>
                 </div>
               </div>
-              <span className="text-3xl font-mono font-bold text-amber-900 tabular-nums">{remainingSec}s</span>
+              <span className="text-3xl font-mono font-bold text-[#B45309] tabular-nums">{remainingSec}s</span>
             </div>
           )}
 
           {/* Facility Matching & Provenance Timeline */}
           <div className="space-y-3 pt-2">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-[#5E6773]">
+            <h3 className="text-xs font-mono uppercase tracking-wider text-[#57534E]">
               {t(lang, 'cascadeTimeline')}
             </h3>
             <ol className="space-y-3">
@@ -231,15 +245,15 @@ export const TriageView: React.FC<Props> = ({
                 return (
                   <li
                     key={att.attemptId}
-                    className="rounded-xl bg-[#FAF8F4] border border-[#E6E1D6] p-4 space-y-2"
+                    className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] p-4 space-y-2"
                   >
                     <div className="flex items-start justify-between gap-3 flex-wrap">
                       <div>
-                        <p className="text-base font-semibold text-[#161B22]">
+                        <p className="text-base font-semibold text-[#111110]">
                           #{att.sequence} {facilityName(att.facilityId)}
                         </p>
                         {fac && (
-                          <p className="text-sm text-[#4A525E] flex items-center gap-1.5 mt-0.5">
+                          <p className="text-sm text-[#57534E] flex items-center gap-1.5 mt-0.5">
                             <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             <span>{lang === 'hi' ? fac.addressHi : fac.addressEn}</span>
                           </p>
@@ -249,19 +263,25 @@ export const TriageView: React.FC<Props> = ({
                     </div>
 
                     {fac && (
-                      <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-[#4A525E]">
+                      <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-[#57534E]">
                         <FreshnessBadge freshness={fac.freshnessStatus} />
-                        <span className="px-2 py-0.5 rounded bg-white border border-[#E6E1D6] font-mono">
+                        <span className="px-2 py-0.5 rounded bg-white border border-[#E5E0D8] font-mono">
                           {fac.operationalMode}
                         </span>
-                        <span className="px-2 py-0.5 rounded bg-white border border-[#E6E1D6]">
+                        <span className="px-2 py-0.5 rounded bg-white border border-[#E5E0D8]">
                           {fac.rules.maxChargeInr === 0 ? 'Free (₹0)' : `Up to ₹${fac.rules.maxChargeInr}`}
                         </span>
-                        <span className="px-2 py-0.5 rounded bg-white border border-[#E6E1D6]">
+                        {fac.walkingDistanceMeters !== null && fac.walkingDistanceMeters !== undefined && (
+                          <span className="px-2 py-0.5 rounded bg-white border border-[#E5E0D8] font-mono inline-flex items-center gap-1">
+                            <Footprints className="w-3 h-3" aria-hidden="true" />
+                            {fac.walkingDistanceMeters}m
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded bg-white border border-[#E5E0D8] font-mono">
                           Source: {fac.sourceDate}
                         </span>
                         {att.rejectReason && (
-                          <span className="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-800 font-mono">
+                          <span className="px-2 py-0.5 rounded bg-[#FFE4E6]/60 border border-[#9F1239]/30 text-[#9F1239] font-mono">
                             Reason: {att.rejectReason}
                           </span>
                         )}
@@ -279,7 +299,7 @@ export const TriageView: React.FC<Props> = ({
                 type="button"
                 onClick={() => setConfirmCancelOpen(true)}
                 disabled={loading}
-                className="px-5 py-3 rounded-xl border border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100 font-medium text-base min-h-[48px]"
+                className="px-5 py-3 rounded-full border border-[#9F1239]/40 bg-[#FFE4E6]/60 text-[#9F1239] hover:bg-[#FFE4E6] font-medium text-sm min-h-[48px]"
               >
                 {t(lang, 'cancelReferral')}
               </button>
@@ -290,7 +310,7 @@ export const TriageView: React.FC<Props> = ({
                 onReferralUpdate(null, []);
                 setStep(1);
               }}
-              className="px-5 py-3 rounded-xl bg-[#161B22] hover:bg-slate-800 text-[#FAF8F4] font-medium text-base min-h-[48px]"
+              className="px-6 py-3 rounded-full bg-[#111110] hover:bg-stone-800 text-[#F7F5F0] font-medium text-sm min-h-[48px]"
             >
               {t(lang, 'startNew')}
             </button>
@@ -307,273 +327,359 @@ export const TriageView: React.FC<Props> = ({
           onConfirm={handleCancel}
           onCancel={() => setConfirmCancelOpen(false)}
         />
-      </div>
+      </motion.div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      <div className="space-y-2">
-        <h2 className="text-2xl sm:text-3xl font-semibold text-[#161B22]">{t(lang, 'triageHeroTitle')}</h2>
-        <p className="text-base text-[#4A525E]">{t(lang, 'triageHeroSub')}</p>
-      </div>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      {/* Left Pane: Calm Guided Triage + Lookup */}
+      <div className="lg:col-span-6 space-y-5">
+        <div className="space-y-2">
+          <h2 className="font-serif text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#111110]">
+            {t(lang, 'triageHeroTitle')}
+          </h2>
+          <p className="text-base text-[#57534E]">{t(lang, 'triageHeroSub')}</p>
+        </div>
 
-      {/* Aadhaar Reassurance */}
-      <div className="rounded-xl bg-teal-50/80 border border-teal-200 p-4 flex items-start gap-3 text-sm text-teal-950">
-        <ShieldCheck className="w-5 h-5 text-teal-700 shrink-0 mt-0.5" aria-hidden="true" />
-        <span>{t(lang, 'aadhaarNote')}</span>
-      </div>
+        <div className="rounded-xl bg-[#CCFBF1]/50 border border-[#0F766E]/30 p-4 flex items-start gap-3 text-sm text-[#0F766E]">
+          <ShieldCheck className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{t(lang, 'aadhaarNote')}</span>
+        </div>
 
-      {/* Stepper Header */}
-      <div className="flex items-center gap-2" aria-label="Triage progress">
-        {[1, 2, 3].map((s) => (
-          <div
-            key={s}
-            className={`h-2 flex-1 rounded-full transition-colors ${
-              s <= step ? 'bg-amber-600' : 'bg-[#E6E1D6]'
-            }`}
-          />
-        ))}
-      </div>
-
-      {error && <AlertBanner variant="error" message={error} />}
-
-      {step === 1 && (
-        <div className="rounded-2xl bg-white border border-[#E6E1D6] p-6 sm:p-8 space-y-5 shadow-sm">
-          <h3 className="text-xl font-semibold text-[#161B22]">{t(lang, 'step1Title')}</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={toggleWomen}
-              aria-pressed={hasWomenOrChildren}
-              className={`p-4 rounded-xl border text-left flex items-center gap-3 min-h-[68px] transition-colors ${
-                hasWomenOrChildren
-                  ? 'bg-amber-50 border-amber-600 text-[#161B22]'
-                  : 'bg-[#FAF8F4] border-[#E6E1D6] text-[#4A525E] hover:border-slate-400'
+        <div className="flex items-center gap-2" aria-label="Triage progress">
+          {[1, 2, 3].map((s) => (
+            <div
+              key={s}
+              className={`h-1.5 flex-1 rounded-full transition-colors ${
+                s <= step ? 'bg-[#B45309]' : 'bg-[#E5E0D8]'
               }`}
-            >
-              <Users className="w-6 h-6 shrink-0 text-amber-700" aria-hidden="true" />
-              <span className="text-base font-medium">{t(lang, 'womenChildren')}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleSoloMale}
-              aria-pressed={soloMale}
-              className={`p-4 rounded-xl border text-left flex items-center gap-3 min-h-[68px] transition-colors ${
-                soloMale
-                  ? 'bg-amber-50 border-amber-600 text-[#161B22]'
-                  : 'bg-[#FAF8F4] border-[#E6E1D6] text-[#4A525E] hover:border-slate-400'
-              }`}
-            >
-              <User className="w-6 h-6 shrink-0 text-amber-700" aria-hidden="true" />
-              <span className="text-base font-medium">{t(lang, 'soloMale')}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setElderlyPresent(!elderlyPresent)}
-              aria-pressed={elderlyPresent}
-              className={`p-4 rounded-xl border text-left flex items-center gap-3 min-h-[68px] transition-colors ${
-                elderlyPresent
-                  ? 'bg-amber-50 border-amber-600 text-[#161B22]'
-                  : 'bg-[#FAF8F4] border-[#E6E1D6] text-[#4A525E] hover:border-slate-400'
-              }`}
-            >
-              <HeartHandshake className="w-6 h-6 shrink-0 text-amber-700" aria-hidden="true" />
-              <span className="text-base font-medium">{t(lang, 'elderly')}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setWheelchairRequired(!wheelchairRequired)}
-              aria-pressed={wheelchairRequired}
-              className={`p-4 rounded-xl border text-left flex items-center gap-3 min-h-[68px] transition-colors ${
-                wheelchairRequired
-                  ? 'bg-amber-50 border-amber-600 text-[#161B22]'
-                  : 'bg-[#FAF8F4] border-[#E6E1D6] text-[#4A525E] hover:border-slate-400'
-              }`}
-            >
-              <Accessibility className="w-6 h-6 shrink-0 text-amber-700" aria-hidden="true" />
-              <span className="text-base font-medium">{t(lang, 'wheelchair')}</span>
-            </button>
-          </div>
-
-          <label className="flex items-center gap-3 p-4 rounded-xl bg-[#FAF8F4] border border-[#E6E1D6] cursor-pointer min-h-[52px]">
-            <input
-              type="checkbox"
-              checked={volunteerAssisted}
-              onChange={(e) => setVolunteerAssisted(e.target.checked)}
-              className="w-5 h-5 accent-amber-700"
             />
-            <span className="text-base text-[#161B22]">{t(lang, 'volunteerAssisted')}</span>
-          </label>
-
-          <button
-            type="button"
-            disabled={!canProceedStep1}
-            onClick={() => setStep(2)}
-            className="w-full py-3.5 px-6 rounded-xl bg-[#161B22] hover:bg-slate-800 disabled:opacity-40 text-[#FAF8F4] font-semibold text-base min-h-[52px]"
-          >
-            {t(lang, 'next')}
-          </button>
+          ))}
         </div>
-      )}
 
-      {step === 2 && (
-        <div className="rounded-2xl bg-white border border-[#E6E1D6] p-6 sm:p-8 space-y-6 shadow-sm">
-          <h3 className="text-xl font-semibold text-[#161B22]">{t(lang, 'step2Title')}</h3>
+        {error && <AlertBanner variant="error" message={error} />}
 
-          <div className="space-y-3">
-            <p className="text-base font-medium text-[#161B22]">{t(lang, 'headcount')}</p>
-            <div className="flex items-center gap-4">
+        {step === 1 && (
+            <motion.div
+              key="step1"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: SOJOURN_EASE }}
+              className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-5 shadow-editorial"
+            >
+              <h3 className="text-lg font-semibold text-[#111110]">{t(lang, 'step1Title')}</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={toggleWomen}
+                  aria-pressed={hasWomenOrChildren}
+                  className={`p-4 rounded-xl border text-left flex items-center gap-3 min-h-[64px] transition-colors ${
+                    hasWomenOrChildren
+                      ? 'bg-[#FEF3C7]/60 border-[#B45309] text-[#111110]'
+                      : 'bg-[#F7F5F0] border-[#E5E0D8] text-[#57534E] hover:border-stone-400'
+                  }`}
+                >
+                  <Users className="w-5 h-5 shrink-0 text-[#B45309]" aria-hidden="true" />
+                  <span className="text-sm font-medium">{t(lang, 'womenChildren')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleSoloMale}
+                  aria-pressed={soloMale}
+                  className={`p-4 rounded-xl border text-left flex items-center gap-3 min-h-[64px] transition-colors ${
+                    soloMale
+                      ? 'bg-[#FEF3C7]/60 border-[#B45309] text-[#111110]'
+                      : 'bg-[#F7F5F0] border-[#E5E0D8] text-[#57534E] hover:border-stone-400'
+                  }`}
+                >
+                  <User className="w-5 h-5 shrink-0 text-[#B45309]" aria-hidden="true" />
+                  <span className="text-sm font-medium">{t(lang, 'soloMale')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setElderlyPresent(!elderlyPresent)}
+                  aria-pressed={elderlyPresent}
+                  className={`p-4 rounded-xl border text-left flex items-center gap-3 min-h-[64px] transition-colors ${
+                    elderlyPresent
+                      ? 'bg-[#FEF3C7]/60 border-[#B45309] text-[#111110]'
+                      : 'bg-[#F7F5F0] border-[#E5E0D8] text-[#57534E] hover:border-stone-400'
+                  }`}
+                >
+                  <HeartHandshake className="w-5 h-5 shrink-0 text-[#B45309]" aria-hidden="true" />
+                  <span className="text-sm font-medium">{t(lang, 'elderly')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setWheelchairRequired(!wheelchairRequired)}
+                  aria-pressed={wheelchairRequired}
+                  className={`p-4 rounded-xl border text-left flex items-center gap-3 min-h-[64px] transition-colors ${
+                    wheelchairRequired
+                      ? 'bg-[#FEF3C7]/60 border-[#B45309] text-[#111110]'
+                      : 'bg-[#F7F5F0] border-[#E5E0D8] text-[#57534E] hover:border-stone-400'
+                  }`}
+                >
+                  <Accessibility className="w-5 h-5 shrink-0 text-[#B45309]" aria-hidden="true" />
+                  <span className="text-sm font-medium">{t(lang, 'wheelchair')}</span>
+                </button>
+              </div>
+
+              <label className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] cursor-pointer min-h-[52px]">
+                <input
+                  type="checkbox"
+                  checked={volunteerAssisted}
+                  onChange={(e) => setVolunteerAssisted(e.target.checked)}
+                  className="w-5 h-5 accent-[#B45309]"
+                />
+                <span className="text-sm text-[#111110]">{t(lang, 'volunteerAssisted')}</span>
+              </label>
+
               <button
                 type="button"
-                aria-label="Decrease beds"
-                onClick={() => setHeadcount((h) => Math.max(1, h - 1))}
-                className="w-12 h-12 rounded-xl bg-[#FAF8F4] border border-[#E6E1D6] flex items-center justify-center hover:bg-[#F3EFE6] text-[#161B22]"
+                disabled={!canProceedStep1}
+                onClick={() => setStep(2)}
+                className="w-full py-3.5 px-6 rounded-full bg-[#111110] hover:bg-stone-800 disabled:opacity-40 text-[#F7F5F0] font-medium text-base min-h-[52px]"
               >
-                <Minus className="w-5 h-5" />
+                {t(lang, 'next')}
               </button>
-              <span className="text-3xl font-mono font-bold w-12 text-center tabular-nums text-[#161B22]">
-                {headcount}
-              </span>
-              <button
-                type="button"
-                aria-label="Increase beds"
-                onClick={() => setHeadcount((h) => Math.min(8, h + 1))}
-                className="w-12 h-12 rounded-xl bg-[#FAF8F4] border border-[#E6E1D6] flex items-center justify-center hover:bg-[#F3EFE6] text-[#161B22]"
-              >
-                <Plus className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
+            </motion.div>
+          )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => setBudgetCapInr(0)}
-              aria-pressed={budgetCapInr === 0}
-              className={`p-4 rounded-xl border text-left min-h-[60px] ${
-                budgetCapInr === 0
-                  ? 'bg-amber-50 border-amber-600 text-[#161B22]'
-                  : 'bg-[#FAF8F4] border-[#E6E1D6] text-[#4A525E]'
-              }`}
+          {step === 2 && (
+            <motion.div
+              key="step2"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: SOJOURN_EASE }}
+              className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-6 shadow-editorial"
             >
-              <span className="text-base font-medium">{t(lang, 'freeOnly')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setBudgetCapInr(150)}
-              aria-pressed={budgetCapInr === 150}
-              className={`p-4 rounded-xl border text-left min-h-[60px] ${
-                budgetCapInr === 150
-                  ? 'bg-amber-50 border-amber-600 text-[#161B22]'
-                  : 'bg-[#FAF8F4] border-[#E6E1D6] text-[#4A525E]'
-              }`}
+              <h3 className="text-lg font-semibold text-[#111110]">{t(lang, 'step2Title')}</h3>
+
+              <div className="space-y-3">
+                <p className="text-sm font-medium text-[#111110]">{t(lang, 'headcount')}</p>
+                <div className="flex items-center gap-4">
+                  <button
+                    type="button"
+                    aria-label="Decrease beds"
+                    onClick={() => setHeadcount((h) => Math.max(1, h - 1))}
+                    className="w-12 h-12 rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] flex items-center justify-center hover:bg-[#EFECE6]"
+                  >
+                    <Minus className="w-5 h-5" />
+                  </button>
+                  <span className="text-3xl font-mono font-bold w-12 text-center tabular-nums text-[#111110]">
+                    {headcount}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Increase beds"
+                    onClick={() => setHeadcount((h) => Math.min(8, h + 1))}
+                    className="w-12 h-12 rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] flex items-center justify-center hover:bg-[#EFECE6]"
+                  >
+                    <Plus className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setBudgetCapInr(0)}
+                  aria-pressed={budgetCapInr === 0}
+                  className={`p-4 rounded-xl border text-left min-h-[56px] ${
+                    budgetCapInr === 0
+                      ? 'bg-[#FEF3C7]/60 border-[#B45309] text-[#111110]'
+                      : 'bg-[#F7F5F0] border-[#E5E0D8] text-[#57534E]'
+                  }`}
+                >
+                  <span className="text-sm font-medium">{t(lang, 'freeOnly')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBudgetCapInr(150)}
+                  aria-pressed={budgetCapInr === 150}
+                  className={`p-4 rounded-xl border text-left min-h-[56px] ${
+                    budgetCapInr === 150
+                      ? 'bg-[#FEF3C7]/60 border-[#B45309] text-[#111110]'
+                      : 'bg-[#F7F5F0] border-[#E5E0D8] text-[#57534E]'
+                  }`}
+                >
+                  <span className="text-sm font-medium">{t(lang, 'subsidised')}</span>
+                </button>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="px-5 py-3.5 rounded-full bg-[#F7F5F0] border border-[#E5E0D8] hover:bg-[#EFECE6] text-[#111110] font-medium min-h-[52px]"
+                >
+                  {t(lang, 'back')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep(3)}
+                  className="flex-1 py-3.5 px-6 rounded-full bg-[#111110] hover:bg-stone-800 text-[#F7F5F0] font-medium text-base min-h-[52px]"
+                >
+                  {t(lang, 'next')}
+                </button>
+              </div>
+            </motion.div>
+          )}
+
+          {step === 3 && (
+            <motion.div
+              key="step3"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: SOJOURN_EASE }}
+              className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-5 shadow-editorial"
             >
-              <span className="text-base font-medium">{t(lang, 'subsidised')}</span>
-            </button>
-          </div>
+              <h3 className="text-lg font-semibold text-[#111110]">{t(lang, 'step3Title')}</h3>
 
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={() => setStep(1)}
-              className="px-5 py-3.5 rounded-xl bg-[#F3EFE6] hover:bg-[#E6E1D6] text-[#161B22] font-medium min-h-[52px]"
-            >
-              {t(lang, 'back')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setStep(3)}
-              className="flex-1 py-3.5 px-6 rounded-xl bg-[#161B22] hover:bg-slate-800 text-[#FAF8F4] font-semibold text-base min-h-[52px]"
-            >
-              {t(lang, 'next')}
-            </button>
-          </div>
-        </div>
-      )}
+              <div className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] p-4 space-y-2 text-sm">
+                <p>
+                  <span className="text-[#57534E]">{t(lang, 'headcount')}: </span>
+                  <strong className="font-mono text-[#111110]">{headcount}</strong>
+                </p>
+                <p>
+                  <span className="text-[#57534E]">Budget: </span>
+                  <strong className="text-[#111110]">
+                    {budgetCapInr === 0 ? t(lang, 'freeOnly') : t(lang, 'subsidised')}
+                  </strong>
+                </p>
+                <p className="text-[#57534E]">
+                  {[
+                    hasWomenOrChildren && t(lang, 'womenChildren'),
+                    soloMale && t(lang, 'soloMale'),
+                    elderlyPresent && t(lang, 'elderly'),
+                    wheelchairRequired && t(lang, 'wheelchair'),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              </div>
 
-      {step === 3 && (
-        <div className="rounded-2xl bg-white border border-[#E6E1D6] p-6 sm:p-8 space-y-5 shadow-sm">
-          <h3 className="text-xl font-semibold text-[#161B22]">{t(lang, 'step3Title')}</h3>
+              <div className="rounded-xl bg-[#FEF3C7]/60 border border-[#B45309]/30 p-4 flex items-start gap-3 text-sm text-[#B45309]">
+                <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{t(lang, 'disclaimer')}</span>
+              </div>
 
-          <div className="rounded-xl bg-[#FAF8F4] border border-[#E6E1D6] p-4 space-y-2 text-base">
-            <p>
-              <span className="text-[#4A525E]">{t(lang, 'headcount')}: </span>
-              <strong className="text-[#161B22]">{headcount}</strong>
-            </p>
-            <p>
-              <span className="text-[#4A525E]">Budget: </span>
-              <strong className="text-[#161B22]">
-                {budgetCapInr === 0 ? t(lang, 'freeOnly') : t(lang, 'subsidised')}
-              </strong>
-            </p>
-            <p className="text-sm text-[#4A525E]">
-              {[
-                hasWomenOrChildren && t(lang, 'womenChildren'),
-                soloMale && t(lang, 'soloMale'),
-                elderlyPresent && t(lang, 'elderly'),
-                wheelchairRequired && t(lang, 'wheelchair'),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-          </div>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="px-5 py-3.5 rounded-full bg-[#F7F5F0] border border-[#E5E0D8] hover:bg-[#EFECE6] text-[#111110] font-medium min-h-[52px]"
+                >
+                  {t(lang, 'back')}
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleSubmit}
+                  className="flex-1 py-3.5 px-6 rounded-full bg-[#B45309] hover:bg-amber-800 disabled:opacity-50 text-white font-semibold text-base min-h-[52px]"
+                >
+                  {loading ? t(lang, 'submitting') : t(lang, 'submitReferral')}
+                </button>
+              </div>
+            </motion.div>
+          )}
 
-          <div className="rounded-xl bg-amber-50 border border-amber-300 p-4 flex items-start gap-3 text-sm text-amber-950">
-            <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-            <span>{t(lang, 'disclaimer')}</span>
-          </div>
-
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={() => setStep(2)}
-              className="px-5 py-3.5 rounded-xl bg-[#F3EFE6] hover:bg-[#E6E1D6] text-[#161B22] font-medium min-h-[52px]"
-            >
-              {t(lang, 'back')}
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={handleSubmit}
-              className="flex-1 py-3.5 px-6 rounded-xl bg-amber-700 hover:bg-amber-800 disabled:opacity-50 text-white font-semibold text-base min-h-[52px]"
-            >
-              {loading ? t(lang, 'submitting') : t(lang, 'submitReferral')}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Existing Referral Lookup */}
-      <form
-        onSubmit={handleLookup}
-        className="rounded-2xl bg-white border border-[#E6E1D6] p-5 flex flex-col sm:flex-row items-stretch sm:items-end gap-3"
-      >
-        <div className="flex-1 space-y-1">
-          <label htmlFor="lookup-ref-id" className="text-sm font-medium text-[#4A525E] block">
-            {t(lang, 'lookupLabel')}
-          </label>
-          <input
-            id="lookup-ref-id"
-            type="text"
-            value={lookupId}
-            onChange={(e) => setLookupId(e.target.value)}
-            placeholder={t(lang, 'lookupPlaceholder')}
-            className="w-full bg-[#FAF8F4] border border-[#E6E1D6] rounded-xl px-3.5 py-2.5 text-sm font-mono text-[#161B22]"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={loading || !lookupId.trim()}
-          className="px-4 py-2.5 rounded-xl bg-[#F3EFE6] hover:bg-[#E6E1D6] disabled:opacity-50 text-[#161B22] font-medium text-sm inline-flex items-center justify-center gap-2 min-h-[44px]"
+        {/* Existing Referral Lookup */}
+        <form
+          onSubmit={handleLookup}
+          className="rounded-2xl bg-white border border-[#E5E0D8] p-5 flex flex-col sm:flex-row items-stretch sm:items-end gap-3 shadow-editorial"
         >
-          <Search className="w-4 h-4" aria-hidden="true" />
-          <span>{t(lang, 'lookupButton')}</span>
-        </button>
-      </form>
+          <div className="flex-1 space-y-1">
+            <label htmlFor="lookup-ref-id" className="text-sm font-medium text-[#57534E] block">
+              {t(lang, 'lookupLabel')}
+            </label>
+            <input
+              id="lookup-ref-id"
+              type="text"
+              value={lookupId}
+              onChange={(e) => setLookupId(e.target.value)}
+              placeholder={t(lang, 'lookupPlaceholder')}
+              className="w-full bg-[#F7F5F0] border border-[#E5E0D8] rounded-xl px-3.5 py-2.5 text-sm font-mono text-[#111110]"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loading || !lookupId.trim()}
+            className="px-4 py-2.5 rounded-full bg-[#F7F5F0] border border-[#E5E0D8] hover:bg-[#EFECE6] disabled:opacity-50 text-[#111110] font-medium text-sm inline-flex items-center justify-center gap-2 min-h-[44px]"
+          >
+            <Search className="w-4 h-4" aria-hidden="true" />
+            <span>{t(lang, 'lookupButton')}</span>
+          </button>
+        </form>
+      </div>
+
+      {/* Right Pane: Curated AIIMS/DUSIB Facility Provenance Cards */}
+      <div className="lg:col-span-6 space-y-4">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <h3 className="text-xs font-mono uppercase tracking-wider text-[#57534E]">
+            AIIMS New Delhi &amp; DUSIB Cluster ({facilities.length})
+          </h3>
+          <span className="text-xs text-[#57534E]">
+            Public listings are excluded until operator-verified
+          </span>
+        </div>
+
+        <div className="space-y-3 max-h-[680px] overflow-y-auto pr-1">
+          {facilities.map((fac) => {
+            const isSimVerified = fac.operationalMode === 'SIMULATED_OPERATOR';
+            return (
+              <div
+                key={fac.facilityId}
+                className="rounded-2xl bg-white border border-[#E5E0D8] p-4 space-y-2.5 shadow-editorial hover:shadow-editorial-hover transition-shadow"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-base font-semibold text-[#111110]">
+                      {lang === 'hi' ? fac.nameHi : fac.nameEn}
+                    </p>
+                    <p className="text-xs text-[#57534E] flex items-center gap-1 mt-0.5">
+                      <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{lang === 'hi' ? fac.addressHi : fac.addressEn}</span>
+                    </p>
+                  </div>
+                  <FreshnessBadge freshness={fac.freshnessStatus} />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-mono font-medium border ${
+                      isSimVerified
+                        ? 'bg-[#CCFBF1]/60 text-[#0F766E] border-[#0F766E]/30'
+                        : 'bg-[#F7F5F0] text-[#57534E] border-[#E5E0D8]'
+                    }`}
+                  >
+                    {isSimVerified ? 'Operator-Confirmed (Simulated)' : 'Public Historical Listing'}
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-[#F7F5F0] border border-[#E5E0D8] font-mono tabular-nums text-[#111110]">
+                    {isSimVerified
+                      ? `${fac.verifiedAvailableBeds} beds (sim)`
+                      : `${fac.publishedCapacity} historical cap`}
+                  </span>
+                  {fac.walkingDistanceMeters !== null && fac.walkingDistanceMeters !== undefined && (
+                    <span className="px-2 py-0.5 rounded bg-[#F7F5F0] border border-[#E5E0D8] font-mono text-[#57534E]">
+                      {fac.walkingDistanceMeters}m walk
+                    </span>
+                  )}
+                  <span className="px-2 py-0.5 rounded bg-[#F7F5F0] border border-[#E5E0D8] font-mono text-[#57534E]">
+                    Src: {fac.sourceDate}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 };

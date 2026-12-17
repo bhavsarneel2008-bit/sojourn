@@ -154,50 +154,40 @@ export const OperatorConsole: React.FC<Props> = ({
   };
 
   const pendingAttempts = attempts.filter((a) => a.status === 'PENDING');
+  const acceptedCount = attempts.filter((a) => a.status === 'ACCEPTED').length;
 
   return (
-    <div className="space-y-6 text-[#F4F1EA]">
-      {/* Operator Identity & Capacity Provenance */}
-      <div className="rounded-2xl bg-[#161B22] border border-[#2A313C] p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-2">
-          <label htmlFor="op-select" className="text-sm font-medium text-slate-300 block">
-            {t(lang, 'operatorSelect')}
-          </label>
-          <select
-            id="op-select"
-            value={selectedIdx}
-            onChange={(e) => setSelectedIdx(Number(e.target.value))}
-            className="bg-[#0D1117] border border-[#2A313C] rounded-xl px-4 py-2.5 text-base text-[#F4F1EA] min-h-[44px]"
-          >
-            {OPERATOR_OPTIONS.map((o, idx) => (
-              <option key={o.operatorId} value={idx}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </div>
+    <div className="space-y-6">
+      {/* Command Desk Header & Top KPI Strip */}
+      <div className="rounded-2xl bg-[#141413] border border-[#262624] text-[#F7F5F0] p-6 space-y-5 shadow-editorial">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <label htmlFor="op-select" className="text-xs font-mono uppercase tracking-wider text-stone-400 block">
+              {t(lang, 'operatorSelect')}
+            </label>
+            <select
+              id="op-select"
+              value={selectedIdx}
+              onChange={(e) => setSelectedIdx(Number(e.target.value))}
+              className="bg-[#1C1C1A] border border-[#262624] rounded-xl px-4 py-2.5 text-sm font-medium text-[#F7F5F0] min-h-[44px]"
+            >
+              {OPERATOR_OPTIONS.map((o, idx) => (
+                <option key={o.operatorId} value={idx}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        {facility && (
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="px-3.5 py-2 rounded-xl bg-[#0D1117] border border-[#2A313C] text-sm flex items-center gap-2">
-              <span className="text-slate-400">Freshness:</span>
-              <FreshnessBadge freshness={facility.freshnessStatus} dark />
-            </div>
-            <div className="px-3.5 py-2 rounded-xl bg-[#0D1117] border border-[#2A313C] text-sm">
-              <span className="text-slate-400">Published: </span>
-              <strong className="font-mono text-slate-200 tabular-nums">{facility.publishedCapacity}</strong>
-              <span className="text-slate-500 mx-2">·</span>
-              <span className="text-slate-400">Verified (Sim): </span>
-              <strong className="font-mono text-teal-300 tabular-nums">{facility.verifiedAvailableBeds}</strong>
-            </div>
+          {facility && (
             <button
               type="button"
               onClick={() => setPendingConfirm({ type: 'pause' })}
               disabled={busy}
-              className={`px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 min-h-[44px] ${
+              className={`px-4 py-2.5 rounded-full text-sm font-semibold inline-flex items-center gap-2 min-h-[44px] border ${
                 facility.acceptingRequests
-                  ? 'bg-rose-950/70 border border-rose-700 text-rose-200 hover:bg-rose-900/60'
-                  : 'bg-teal-950/70 border border-teal-700 text-teal-200 hover:bg-teal-900/60'
+                  ? 'bg-[#9F1239]/25 border-[#9F1239]/60 text-rose-200 hover:bg-[#9F1239]/40'
+                  : 'bg-[#0F766E]/25 border-[#0F766E]/60 text-teal-200 hover:bg-[#0F766E]/40'
               }`}
             >
               {facility.acceptingRequests ? (
@@ -212,32 +202,61 @@ export const OperatorConsole: React.FC<Props> = ({
                 </>
               )}
             </button>
+          )}
+        </div>
+
+        {facility && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#262624]">
+            <div className="rounded-xl bg-[#1C1C1A] border border-[#262624] p-3.5">
+              <p className="text-xs font-mono text-stone-400">Verified Beds (Sim)</p>
+              <p className="text-2xl font-mono font-bold text-teal-300 tabular-nums mt-0.5">
+                {facility.verifiedAvailableBeds}
+              </p>
+            </div>
+            <div className="rounded-xl bg-[#1C1C1A] border border-[#262624] p-3.5">
+              <p className="text-xs font-mono text-stone-400">Published Historical</p>
+              <p className="text-2xl font-mono font-bold text-stone-200 tabular-nums mt-0.5">
+                {facility.publishedCapacity}
+              </p>
+            </div>
+            <div className="rounded-xl bg-[#1C1C1A] border border-[#262624] p-3.5">
+              <p className="text-xs font-mono text-stone-400">Pending / Accepted</p>
+              <p className="text-2xl font-mono font-bold text-amber-300 tabular-nums mt-0.5">
+                {pendingAttempts.length} / {acceptedCount}
+              </p>
+            </div>
+            <div className="rounded-xl bg-[#1C1C1A] border border-[#262624] p-3.5 flex flex-col justify-between">
+              <p className="text-xs font-mono text-stone-400">Freshness Gate</p>
+              <div className="mt-1">
+                <FreshnessBadge freshness={facility.freshnessStatus} dark />
+              </div>
+            </div>
           </div>
         )}
       </div>
 
-      {error && <AlertBanner variant="error" message={error} dark />}
-      {statusMsg && <AlertBanner variant="success" message={statusMsg} dark />}
+      {error && <AlertBanner variant="error" message={error} />}
+      {statusMsg && <AlertBanner variant="success" message={statusMsg} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Operational Inbox */}
-        <div className="lg:col-span-2 rounded-2xl bg-[#161B22] border border-[#2A313C] p-6 space-y-4">
+        {/* Incoming Timed Requests */}
+        <div className="lg:col-span-2 rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-4 shadow-editorial">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-[#F4F1EA]">{t(lang, 'incomingRequests')}</h2>
+            <h2 className="text-lg font-semibold text-[#111110]">{t(lang, 'incomingRequests')}</h2>
             <button
               type="button"
               onClick={loadAttempts}
-              className="p-2.5 rounded-xl bg-[#0D1117] border border-[#2A313C] hover:bg-slate-800 min-h-[44px] min-w-[44px] flex items-center justify-center"
+              className="p-2.5 rounded-full bg-[#F7F5F0] border border-[#E5E0D8] hover:bg-[#EFECE6] min-h-[44px] min-w-[44px] flex items-center justify-center"
               aria-label="Refresh attempts"
             >
-              <RefreshCw className="w-4 h-4 text-slate-300" />
+              <RefreshCw className="w-4 h-4 text-[#111110]" />
             </button>
           </div>
 
           {pendingAttempts.length === 0 ? (
-            <div className="rounded-xl bg-[#0D1117] border border-[#2A313C] p-8 text-center space-y-1">
-              <p className="text-slate-300 text-base font-medium">{t(lang, 'noPending')}</p>
-              <p className="text-sm text-slate-400">
+            <div className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] p-8 text-center space-y-1">
+              <p className="text-[#111110] text-base font-medium">{t(lang, 'noPending')}</p>
+              <p className="text-sm text-[#57534E]">
                 New Cedar-eligible referrals dispatched to this facility will appear here with a live expiry countdown.
               </p>
             </div>
@@ -245,18 +264,21 @@ export const OperatorConsole: React.FC<Props> = ({
             <div className="space-y-4">
               {pendingAttempts.map((att) => {
                 const sec = Math.max(0, Math.ceil((att.expiresAtEpochMs - nowMs) / 1000));
+                const totalWindowMs = Math.max(1000, att.expiresAtEpochMs - new Date(att.createdAt).getTime());
+                const pct = Math.max(0, Math.min(100, Math.round(((att.expiresAtEpochMs - nowMs) / totalWindowMs) * 100)));
+
                 return (
                   <div
                     key={att.attemptId}
-                    className="rounded-xl bg-[#0D1117] border border-amber-700/70 p-5 space-y-4"
+                    className="rounded-2xl bg-[#F7F5F0] border border-[#B45309]/40 p-5 space-y-4"
                   >
                     <div className="flex items-center justify-between gap-4">
                       <div>
-                        <p className="text-sm font-mono text-slate-400">{att.referralId}</p>
-                        <p className="text-lg font-semibold text-[#F4F1EA]">
+                        <p className="text-xs font-mono text-[#57534E]">{att.referralId}</p>
+                        <p className="text-lg font-semibold text-[#111110] font-mono tabular-nums">
                           {att.headcount} bed(s) · Max ₹{att.budgetCapInr}
                         </p>
-                        <p className="text-sm text-slate-300">
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
                           {[
                             att.hasWomenOrChildren && 'Women/Children',
                             att.soloMale && 'Solo Male',
@@ -264,10 +286,25 @@ export const OperatorConsole: React.FC<Props> = ({
                             att.wheelchairRequired && 'Wheelchair',
                           ]
                             .filter(Boolean)
-                            .join(' · ')}
-                        </p>
+                            .map((tag) => (
+                              <span
+                                key={String(tag)}
+                                className="px-2 py-0.5 rounded-full bg-white border border-[#E5E0D8] text-xs text-[#57534E]"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                        </div>
                       </div>
-                      <span className="text-3xl font-mono font-bold text-amber-400 tabular-nums">{sec}s</span>
+                      <span className="text-3xl font-mono font-bold text-[#B45309] tabular-nums">{sec}s</span>
+                    </div>
+
+                    {/* Shrinking countdown bar */}
+                    <div className="h-1.5 w-full rounded-full bg-[#E5E0D8] overflow-hidden" aria-hidden="true">
+                      <div
+                        className="h-full bg-[#B45309] transition-all duration-500"
+                        style={{ width: `${pct}%` }}
+                      />
                     </div>
 
                     <div className="flex flex-wrap gap-2">
@@ -275,7 +312,7 @@ export const OperatorConsole: React.FC<Props> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => setPendingConfirm({ type: 'accept', attempt: att })}
-                        className="px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-600 text-white font-semibold flex items-center gap-2 min-h-[44px]"
+                        className="px-4 py-2.5 rounded-full bg-[#0F766E] hover:bg-teal-800 text-white font-semibold text-sm flex items-center gap-2 min-h-[44px]"
                       >
                         <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                         {t(lang, 'accept')}
@@ -286,9 +323,9 @@ export const OperatorConsole: React.FC<Props> = ({
                           type="button"
                           disabled={busy}
                           onClick={() => handleReject(att, reason)}
-                          className="px-3.5 py-2.5 rounded-xl bg-rose-950/70 border border-rose-800 hover:bg-rose-900/70 text-rose-200 text-sm font-medium flex items-center gap-1.5 min-h-[44px]"
+                          className="px-3.5 py-2.5 rounded-full bg-white border border-[#9F1239]/35 hover:bg-[#FFE4E6]/60 text-[#9F1239] text-xs font-mono font-semibold flex items-center gap-1.5 min-h-[44px]"
                         >
-                          <XCircle className="w-4 h-4" aria-hidden="true" />
+                          <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
                           {reason}
                         </button>
                       ))}
@@ -302,8 +339,8 @@ export const OperatorConsole: React.FC<Props> = ({
 
         {/* Capacity Verification + Arrival Check-In */}
         <div className="space-y-6">
-          <div className="rounded-2xl bg-[#161B22] border border-[#2A313C] p-6 space-y-4">
-            <h3 className="text-base font-semibold text-[#F4F1EA]">{t(lang, 'verifyCapacity')}</h3>
+          <div className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-4 shadow-editorial">
+            <h3 className="text-base font-semibold text-[#111110]">{t(lang, 'verifyCapacity')}</h3>
             <div className="flex items-center gap-3">
               <input
                 type="number"
@@ -312,41 +349,41 @@ export const OperatorConsole: React.FC<Props> = ({
                 value={bedsInput}
                 onChange={(e) => setBedsInput(Number(e.target.value))}
                 aria-label="Available beds count"
-                className="w-28 bg-[#0D1117] border border-[#2A313C] rounded-xl px-3 py-2.5 text-base font-mono text-[#F4F1EA] min-h-[44px]"
+                className="w-24 bg-[#F7F5F0] border border-[#E5E0D8] rounded-xl px-3 py-2.5 text-base font-mono text-[#111110] tabular-nums min-h-[44px]"
               />
               <button
                 type="button"
                 disabled={busy}
                 onClick={handleVerifyCapacity}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0D1117] font-semibold text-sm min-h-[44px]"
+                className="flex-1 py-2.5 px-4 rounded-full bg-[#111110] hover:bg-stone-800 text-[#F7F5F0] font-semibold text-sm min-h-[44px]"
               >
                 {t(lang, 'verifyCapacity')}
               </button>
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#161B22] border border-[#2A313C] p-6 space-y-4">
-            <h3 className="text-base font-semibold text-[#F4F1EA]">{t(lang, 'confirmArrival')}</h3>
+          <div className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-4 shadow-editorial">
+            <h3 className="text-base font-semibold text-[#111110]">{t(lang, 'confirmArrival')}</h3>
             <input
               type="text"
               placeholder="Referral ID (e.g. ref-...)"
               value={arrivalRefId}
               onChange={(e) => setArrivalRefId(e.target.value)}
-              className="w-full bg-[#0D1117] border border-[#2A313C] rounded-xl px-3.5 py-2.5 text-sm font-mono text-[#F4F1EA] min-h-[44px]"
+              className="w-full bg-[#F7F5F0] border border-[#E5E0D8] rounded-xl px-3.5 py-2.5 text-sm font-mono text-[#111110] min-h-[44px]"
             />
             <input
               type="text"
               placeholder="Referral Code (e.g. SJN-XXXXX)"
               value={arrivalCode}
               onChange={(e) => setArrivalCode(e.target.value)}
-              className="w-full bg-[#0D1117] border border-[#2A313C] rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase text-[#F4F1EA] min-h-[44px]"
+              className="w-full bg-[#F7F5F0] border border-[#E5E0D8] rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase text-[#111110] min-h-[44px]"
             />
-            <label className="flex items-center gap-2.5 text-sm text-slate-300 cursor-pointer">
+            <label className="flex items-center gap-2.5 text-sm text-[#57534E] cursor-pointer">
               <input
                 type="checkbox"
                 checked={docsVerified}
                 onChange={(e) => setDocsVerified(e.target.checked)}
-                className="w-4 h-4 accent-teal-500"
+                className="w-4 h-4 accent-[#0F766E]"
               />
               <span>{t(lang, 'docsVerified')}</span>
             </label>
@@ -355,7 +392,7 @@ export const OperatorConsole: React.FC<Props> = ({
                 type="button"
                 disabled={busy || !arrivalRefId || !arrivalCode}
                 onClick={() => handleArrival(false)}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-600 disabled:opacity-40 text-white font-semibold text-sm min-h-[44px]"
+                className="flex-1 py-2.5 px-3 rounded-full bg-[#0F766E] hover:bg-teal-800 disabled:opacity-40 text-white font-semibold text-sm min-h-[44px]"
               >
                 {t(lang, 'confirmArrival')}
               </button>
@@ -363,7 +400,7 @@ export const OperatorConsole: React.FC<Props> = ({
                 type="button"
                 disabled={busy || !arrivalRefId}
                 onClick={() => setPendingConfirm({ type: 'noshow' })}
-                className="py-2.5 px-3 rounded-xl bg-[#0D1117] border border-[#2A313C] hover:bg-slate-800 disabled:opacity-40 text-slate-200 text-sm min-h-[44px]"
+                className="py-2.5 px-4 rounded-full bg-[#F7F5F0] border border-[#E5E0D8] hover:bg-[#EFECE6] disabled:opacity-40 text-[#111110] text-sm min-h-[44px]"
               >
                 {t(lang, 'markNoShow')}
               </button>
@@ -374,7 +411,6 @@ export const OperatorConsole: React.FC<Props> = ({
 
       <ConfirmDialog
         open={pendingConfirm !== null}
-        dark
         title={
           pendingConfirm?.type === 'accept'
             ? `Reserve ${pendingConfirm.attempt.headcount} bed(s)?`

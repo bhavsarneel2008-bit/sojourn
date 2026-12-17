@@ -1,122 +1,344 @@
-import React from 'react';
-import { ArrowRight, Building2, CheckCircle2, Clock, FileCheck2, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import {
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  Clock,
+  FileCheck2,
+  Lock,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  TicketCheck,
+} from 'lucide-react';
 import { t } from '../i18n/translations';
-import type { Language } from '../types/sojourn';
+import type { Attempt, Language, Referral } from '../types/sojourn';
+import { SOJOURN_EASE, StatusBadge } from './ui/Primitives';
 
 interface Props {
   lang: Language;
+  activeReferral: Referral | null;
+  activeAttempts: Attempt[];
   onStartTriage: () => void;
   onOpenOperator: () => void;
 }
 
-export const OverviewView: React.FC<Props> = ({ lang, onStartTriage, onOpenOperator }) => {
-  const steps = [
-    { icon: FileCheck2, title: t(lang, 'mech1Title'), desc: t(lang, 'mech1Desc') },
-    { icon: ShieldCheck, title: t(lang, 'mech2Title'), desc: t(lang, 'mech2Desc') },
-    { icon: Clock, title: t(lang, 'mech3Title'), desc: t(lang, 'mech3Desc') },
-    { icon: CheckCircle2, title: t(lang, 'mech4Title'), desc: t(lang, 'mech4Desc') },
-  ];
+export const OverviewView: React.FC<Props> = ({
+  lang,
+  activeReferral,
+  activeAttempts,
+  onStartTriage,
+  onOpenOperator,
+}) => {
+  const [nowMs, setNowMs] = useState(Date.now());
+  const pendingAttempt = activeAttempts.find((a) => a.status === 'PENDING');
+
+  useEffect(() => {
+    if (!activeReferral || activeReferral.status !== 'ATTEMPTING' || !pendingAttempt) return;
+    const timer = setInterval(() => setNowMs(Date.now()), 500);
+    return () => clearInterval(timer);
+  }, [activeReferral?.status, pendingAttempt?.attemptId]);
+
+  const remainingSec =
+    activeReferral?.status === 'ATTEMPTING' && pendingAttempt
+      ? Math.max(0, Math.ceil((pendingAttempt.expiresAtEpochMs - nowMs) / 1000))
+      : null;
+
+  const persistedStates = [
+    { state: 'CREATED', label: 'Request recorded' },
+    { state: 'ATTEMPTING', label: 'Timed operator dispatch' },
+    { state: 'CONFIRMED', label: 'Operator accepted & beds locked' },
+    { state: 'ADMITTED', label: 'Arrival verified at desk' },
+  ] as const;
 
   return (
-    <div className="space-y-16 pb-12">
-      {/* Editorial Hero */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center pt-4">
-        <div className="lg:col-span-7 space-y-6">
-          <p className="text-sm font-medium tracking-wide uppercase text-amber-800">
-            {t(lang, 'heroEyebrow')}
+    <div className="space-y-20 pb-14">
+      {/* Editorial Asymmetric Hero */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start pt-4">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: SOJOURN_EASE }}
+          className="lg:col-span-7 space-y-6 pt-2"
+        >
+          <p className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-[#B45309] bg-[#FEF3C7]/60 border border-[#B45309]/25 px-3 py-1 rounded-full">
+            <span>{t(lang, 'heroEyebrow')}</span>
           </p>
-          <h2 className="text-3xl sm:text-5xl font-semibold tracking-tight text-[#161B22] leading-[1.15]">
+
+          <h1 className="font-serif text-4xl sm:text-6xl font-normal tracking-[-0.03em] text-[#111110] leading-[1.06]">
             {t(lang, 'heroTitle')}
-          </h2>
-          <p className="text-lg text-[#4A525E] max-w-2xl leading-relaxed">
+          </h1>
+
+          <p className="text-base sm:text-lg text-[#57534E] max-w-2xl leading-relaxed">
             {t(lang, 'heroBody')}
           </p>
+
           <div className="flex flex-wrap gap-3 pt-2">
             <button
               type="button"
               onClick={onStartTriage}
-              className="px-6 py-3.5 rounded-xl bg-[#161B22] hover:bg-slate-800 text-[#FAF8F4] font-semibold text-base inline-flex items-center gap-2.5 min-h-[52px] transition-colors"
+              className="group px-6 py-3.5 rounded-full bg-[#111110] hover:bg-stone-800 text-[#F7F5F0] font-medium text-base inline-flex items-center gap-2.5 min-h-[52px] shadow-editorial transition-colors"
             >
               <span>{t(lang, 'heroCtaPrimary')}</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              <ArrowRight
+                className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1"
+                aria-hidden="true"
+              />
             </button>
             <button
               type="button"
               onClick={onOpenOperator}
-              className="px-6 py-3.5 rounded-xl bg-white border border-[#E6E1D6] hover:bg-[#F3EFE6] text-[#161B22] font-semibold text-base inline-flex items-center gap-2 min-h-[52px] transition-colors"
+              className="px-6 py-3.5 rounded-full bg-white border border-[#E5E0D8] hover:border-stone-400 hover:shadow-editorial text-[#111110] font-medium text-base inline-flex items-center gap-2 min-h-[52px] transition-all"
             >
-              <Building2 className="w-4 h-4 text-[#4A525E]" aria-hidden="true" />
+              <Building2 className="w-4 h-4 text-[#57534E]" aria-hidden="true" />
               <span>{t(lang, 'heroCtaSecondary')}</span>
             </button>
           </div>
+        </motion.div>
+
+        {/* Truthful Referral Coordination Widget */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.08, ease: SOJOURN_EASE }}
+          className="lg:col-span-5"
+        >
+          <div className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-5 shadow-editorial">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <p className="text-xs font-mono uppercase tracking-wider text-[#57534E]">
+                Referral Coordination
+              </p>
+              {activeReferral ? (
+                <StatusBadge status={activeReferral.status} />
+              ) : (
+                <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-[#F7F5F0] border border-[#E5E0D8] text-[#57534E]">
+                  Illustrative coordination flow — not a live request
+                </span>
+              )}
+            </div>
+
+            {/* Distinct Pre-Referral Gate */}
+            <div className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] p-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck className="w-4 h-4 text-[#0F766E] shrink-0" aria-hidden="true" />
+                <span className="text-sm font-medium text-[#111110]">
+                  Pre-referral gate: Cedar policy &amp; freshness
+                </span>
+              </div>
+              <span className="text-xs font-mono text-[#57534E] bg-white border border-[#E5E0D8] px-2 py-0.5 rounded">
+                IN-PROCESS
+              </span>
+            </div>
+
+            {/* Persisted Referral Progression */}
+            <div className="relative pl-5 space-y-3">
+              <div
+                aria-hidden="true"
+                className="absolute left-[7px] top-2 bottom-2 w-px bg-[#E5E0D8]"
+              />
+              {persistedStates.map((item) => {
+                const isCurrent = activeReferral?.status === item.state;
+                return (
+                  <div key={item.state} className="relative flex items-center justify-between gap-3">
+                    <span
+                      aria-hidden="true"
+                      className={`absolute -left-5 w-3.5 h-3.5 rounded-full border-2 ${
+                        isCurrent
+                          ? 'bg-[#B45309] border-[#FEF3C7]'
+                          : 'bg-white border-[#E5E0D8]'
+                      }`}
+                    />
+                    <span className={`text-sm ${isCurrent ? 'font-semibold text-[#111110]' : 'text-[#57534E]'}`}>
+                      {item.label}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded text-xs font-mono font-semibold ${
+                        isCurrent
+                          ? 'bg-[#FEF3C7]/80 text-[#B45309] border border-[#B45309]/30'
+                          : 'bg-[#F7F5F0] text-[#57534E] border border-[#E5E0D8]'
+                      }`}
+                    >
+                      {item.state}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Authoritative Live Countdown (only when real ATTEMPTING exists) */}
+            {remainingSec !== null && pendingAttempt && (
+              <div className="rounded-xl bg-[#FEF3C7]/60 border border-[#B45309]/30 p-3.5 flex items-center justify-between">
+                <span className="text-xs font-medium text-[#B45309]">
+                  Active attempt #{pendingAttempt.sequence} ({pendingAttempt.facilityId})
+                </span>
+                <span className="text-sm font-mono font-bold text-[#B45309] tabular-nums">
+                  {remainingSec}s
+                </span>
+              </div>
+            )}
+
+            {/* Confirmed Referral Code (only when real CONFIRMED/ADMITTED exists) */}
+            {activeReferral &&
+              (activeReferral.status === 'CONFIRMED' || activeReferral.status === 'ADMITTED') &&
+              activeReferral.referralCode && (
+                <div className="rounded-xl bg-[#CCFBF1]/60 border border-[#0F766E]/30 p-3.5 flex items-center justify-between">
+                  <span className="text-xs font-medium text-[#0F766E]">Confirmed Pass Code</span>
+                  <span className="text-sm font-mono font-bold text-[#0F766E] tabular-nums">
+                    {activeReferral.referralCode}
+                  </span>
+                </div>
+              )}
+
+            {/* Alternate Terminal Outcomes */}
+            <div className="pt-2 border-t border-[#E5E0D8] flex items-center justify-between gap-2 flex-wrap text-xs text-[#57534E]">
+              <span>Alternate outcomes:</span>
+              <div className="flex items-center gap-1.5 font-mono">
+                <span className="px-2 py-0.5 rounded bg-[#FFE4E6]/60 text-[#9F1239]">EXHAUSTED</span>
+                <span className="px-2 py-0.5 rounded bg-[#F7F5F0] border border-[#E5E0D8]">CANCELLED</span>
+                <span className="px-2 py-0.5 rounded bg-[#F7F5F0] border border-[#E5E0D8]">NO_SHOW</span>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* Editorial Problem Callout + Side-by-Side Comparison */}
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 'some' }}
+        transition={{ duration: 0.45, ease: SOJOURN_EASE }}
+        className="rounded-2xl bg-white border border-[#E5E0D8] p-7 sm:p-10 shadow-editorial space-y-8"
+      >
+        <div className="space-y-3 max-w-3xl">
+          <h2 className="font-serif text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#111110]">
+            {t(lang, 'problemTitle')}
+          </h2>
+          <p className="text-base text-[#57534E] leading-relaxed">{t(lang, 'problemBody')}</p>
         </div>
 
-        {/* Honest Coordination Flow Diagram */}
-        <div className="lg:col-span-5">
-          <div className="rounded-2xl bg-white border border-[#E6E1D6] p-6 space-y-4 shadow-sm">
-            <p className="text-xs font-mono uppercase tracking-wider text-[#5E6773]">
-              Referral State Coordination
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] p-5 space-y-2">
+            <p className="text-xs font-mono uppercase tracking-wider text-[#57534E]">
+              Static Public Directories
             </p>
-            <ol className="space-y-3">
-              {[
-                { label: 'Need identified', state: 'CREATED', tone: 'bg-[#F3EFE6] text-[#161B22]' },
-                { label: 'Cedar policy & freshness gate (in-process)', state: 'EVALUATION', tone: 'bg-[#FAF8F4] text-[#4A525E] border border-[#E6E1D6]' },
-                { label: 'Timed operator request', state: 'ATTEMPTING', tone: 'bg-amber-50 text-amber-900 border border-amber-200' },
-                { label: 'Operator acceptance & bed lock', state: 'CONFIRMED', tone: 'bg-teal-50 text-teal-900 border border-teal-200' },
-                { label: 'QR pass & arrival check-in', state: 'ADMITTED', tone: 'bg-teal-700 text-white' },
-              ].map((item, idx) => (
-                <li key={item.state} className="flex items-center justify-between gap-3 py-1.5 border-b border-[#F3EFE6] last:border-0">
-                  <span className="text-sm font-medium text-[#161B22]">
-                    {idx + 1}. {item.label}
-                  </span>
-                  <span className={`px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold ${item.tone}`}>
-                    {item.state}
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <p className="text-sm text-[#111110] font-medium">
+              Show historical capacity and addresses without verifying whether intake is open tonight.
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#CCFBF1]/40 border border-[#0F766E]/30 p-5 space-y-2">
+            <p className="text-xs font-mono uppercase tracking-wider text-[#0F766E]">
+              Sojourn Operator-Confirmed Referral
+            </p>
+            <p className="text-sm text-[#111110] font-medium">
+              Checks Cedar eligibility &amp; freshness, dispatches timed requests, and locks capacity only upon acceptance.
+            </p>
           </div>
         </div>
-      </section>
+      </motion.section>
 
-      {/* Problem Distinction */}
-      <section className="rounded-2xl bg-[#F3EFE6] border border-[#E6E1D6] p-6 sm:p-10 space-y-4">
-        <h3 className="text-2xl font-semibold text-[#161B22] max-w-2xl">
-          {t(lang, 'problemTitle')}
-        </h3>
-        <p className="text-base text-[#4A525E] max-w-3xl leading-relaxed">
-          {t(lang, 'problemBody')}
-        </p>
-      </section>
-
-      {/* Mechanism */}
-      <section className="space-y-6">
-        <h3 className="text-2xl font-semibold text-[#161B22]">{t(lang, 'mechanismTitle')}</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {steps.map(({ icon: Icon, title, desc }) => (
-            <div key={title} className="rounded-2xl bg-white border border-[#E6E1D6] p-5 space-y-3">
-              <div className="w-9 h-9 rounded-lg bg-[#F3EFE6] flex items-center justify-center text-[#161B22]">
-                <Icon className="w-5 h-5" aria-hidden="true" />
+      {/* 4-Step 2x2 Bento Grid */}
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 'some' }}
+        transition={{ duration: 0.45, ease: SOJOURN_EASE }}
+        className="space-y-6"
+      >
+        <h2 className="font-serif text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#111110]">
+          {t(lang, 'mechanismTitle')}
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {/* Card 1 */}
+          <div className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-4 shadow-editorial hover:shadow-editorial-hover transition-shadow">
+            <div className="flex items-center justify-between">
+              <div className="w-9 h-9 rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] flex items-center justify-center">
+                <FileCheck2 className="w-4 h-4 text-[#111110]" aria-hidden="true" />
               </div>
-              <h4 className="text-base font-semibold text-[#161B22]">{title}</h4>
-              <p className="text-sm text-[#4A525E] leading-relaxed">{desc}</p>
+              <div className="flex gap-1.5 font-mono text-xs">
+                <span className="px-2 py-0.5 rounded-full bg-[#CCFBF1]/60 text-[#0F766E]">No Aadhaar</span>
+                <span className="px-2 py-0.5 rounded-full bg-[#F7F5F0] border border-[#E5E0D8] text-[#57534E]">Zero PII</span>
+              </div>
+            </div>
+            <h3 className="text-lg font-semibold text-[#111110]">{t(lang, 'mech1Title')}</h3>
+            <p className="text-sm text-[#57534E] leading-relaxed">{t(lang, 'mech1Desc')}</p>
+          </div>
+
+          {/* Card 2 */}
+          <div className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-4 shadow-editorial hover:shadow-editorial-hover transition-shadow">
+            <div className="flex items-center justify-between">
+              <div className="w-9 h-9 rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] flex items-center justify-center">
+                <ShieldCheck className="w-4 h-4 text-[#0F766E]" aria-hidden="true" />
+              </div>
+              <div className="flex gap-1.5 font-mono text-xs">
+                <span className="px-2 py-0.5 rounded-full bg-[#F7F5F0] border border-[#E5E0D8] text-[#111110]">Cedar Gate</span>
+                <span className="px-2 py-0.5 rounded-full bg-[#FFE4E6]/60 text-[#9F1239]">Stale Filtered</span>
+              </div>
+            </div>
+            <h3 className="text-lg font-semibold text-[#111110]">{t(lang, 'mech2Title')}</h3>
+            <p className="text-sm text-[#57534E] leading-relaxed">{t(lang, 'mech2Desc')}</p>
+          </div>
+
+          {/* Card 3 */}
+          <div className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-4 shadow-editorial hover:shadow-editorial-hover transition-shadow">
+            <div className="flex items-center justify-between">
+              <div className="w-9 h-9 rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] flex items-center justify-center">
+                <Clock className="w-4 h-4 text-[#B45309]" aria-hidden="true" />
+              </div>
+              <div className="flex items-center gap-1.5 font-mono text-xs text-[#B45309] bg-[#FEF3C7]/60 px-2.5 py-0.5 rounded-full">
+                <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                <span>Auto-Reroute on Expiry</span>
+              </div>
+            </div>
+            <h3 className="text-lg font-semibold text-[#111110]">{t(lang, 'mech3Title')}</h3>
+            <p className="text-sm text-[#57534E] leading-relaxed">{t(lang, 'mech3Desc')}</p>
+          </div>
+
+          {/* Card 4 */}
+          <div className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-4 shadow-editorial hover:shadow-editorial-hover transition-all hover:-translate-y-0.5">
+            <div className="flex items-center justify-between">
+              <div className="w-9 h-9 rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] flex items-center justify-center">
+                <TicketCheck className="w-4 h-4 text-[#0F766E]" aria-hidden="true" />
+              </div>
+              <span className="font-mono text-xs px-2.5 py-0.5 rounded-full bg-[#CCFBF1]/60 text-[#0F766E]">
+                Issued Only After Acceptance
+              </span>
+            </div>
+            <h3 className="text-lg font-semibold text-[#111110]">{t(lang, 'mech4Title')}</h3>
+            <p className="text-sm text-[#57534E] leading-relaxed">{t(lang, 'mech4Desc')}</p>
+          </div>
+        </div>
+      </motion.section>
+
+      {/* Boundaries 2x2 Grid */}
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 'some' }}
+        transition={{ duration: 0.45, ease: SOJOURN_EASE }}
+        className="space-y-5"
+      >
+        <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#111110]">
+          {t(lang, 'trustTitle')}
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[
+            { icon: Lock, text: t(lang, 'trust1') },
+            { icon: CheckCircle2, text: t(lang, 'trust2') },
+            { icon: Clock, text: t(lang, 'trust3') },
+            { icon: ShieldAlert, text: t(lang, 'trust4') },
+          ].map(({ icon: Icon, text }) => (
+            <div
+              key={text}
+              className="rounded-xl bg-white border border-[#E5E0D8] p-5 flex items-start gap-3.5 shadow-editorial"
+            >
+              <Icon className="w-5 h-5 text-[#111110] shrink-0 mt-0.5" aria-hidden="true" />
+              <p className="text-sm text-[#57534E] leading-relaxed">{text}</p>
             </div>
           ))}
         </div>
-      </section>
-
-      {/* Privacy & Honesty Boundaries */}
-      <section className="rounded-2xl bg-white border border-[#E6E1D6] p-6 sm:p-8 space-y-4">
-        <h3 className="text-xl font-semibold text-[#161B22]">{t(lang, 'trustTitle')}</h3>
-        <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-[#4A525E]">
-          {[t(lang, 'trust1'), t(lang, 'trust2'), t(lang, 'trust3'), t(lang, 'trust4')].map((item) => (
-            <li key={item} className="flex items-start gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      </motion.section>
     </div>
   );
 };
