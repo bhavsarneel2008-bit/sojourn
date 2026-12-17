@@ -20,6 +20,8 @@ frontend/.vite/
 # AWS SAM / Docker / Local DB
 .aws-sam/
 samconfig.toml
+.sojourn-pids.json
+.sojourn-*.log
 *.db
 *.sqlite
 dynamodb_data/

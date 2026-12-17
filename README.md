@@ -15,14 +15,17 @@ Sojourn is a confirmed-placement and accommodation referral system for families 
 5. **Application-Enforced Expiry & Automatic Cascade:** Rejects late operator acceptances and automatically reroutes to the next eligible facility.
 6. **Operations Dashboard & AWS Inspector:** Exposes simulated unmet-demand metrics, audit logs (zero PII), and real Cedar + DynamoDB execution traces.
 
-## Quick Start (Local)
+## Quick Start (Windows-Native Local Mode)
 
 ```powershell
-# 1. Start Backend (Local Lambda Adapter + Cedar + Moto DynamoDB)
-.\.venv\Scripts\python.exe -m uvicorn backend.local_server:app --host 127.0.0.1 --port 8001
+# Start both backend (127.0.0.1:8001) and frontend (127.0.0.1:5173)
+.\scripts\start-sojourn.cmd
 
-# 2. Start Frontend (in another terminal)
-npm.cmd --prefix frontend run dev
+# Stop managed local processes safely
+.\scripts\stop-sojourn.cmd
+
+# Run all backend, frontend, build, and npm audit checks
+.\scripts\run-tests.cmd
 ```
 
-Open `http://localhost:5173`.
+Open `http://127.0.0.1:5173`.
