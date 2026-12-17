@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import secrets
 import uuid
 from datetime import datetime, timedelta
@@ -15,6 +17,7 @@ from sojourn.domain import (
     CreateReferralRequest,
     Facility,
     FreshnessStatus,
+    IdempotencyRecord,
     Referral,
     ReferralStatus,
     RejectReason,
@@ -83,16 +86,18 @@ class SojournService:
         self.repo.put_audit_event(ev)
         return ev
 
-    def create_referral(self, req: CreateReferralRequest) -> dict[str, Any]:
-        # Idempotency check if clientRequestId is provided
-        if req.clientRequestId:
-            existing = self.repo.find_referral_by_client_request_id(req.clientRequestId)
-            if existing:
-                attempts = self.repo.list_attempts_for_referral(existing.referralId)
-                return {"referral": existing, "attempts": attempts, "deduplicated": True}
+    IDEMPOTENCY_RETENTION_SECONDS = 86400
 
+    @staticmethod
+    def _request_hash(req: CreateReferralRequest) -> str:
+        payload = req.model_dump(exclude={"clientRequestId", "clientSessionId"}, mode="json")
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+    def create_referral(self, req: CreateReferralRequest) -> dict[str, Any]:
         now = self._now()
         now_iso = now.isoformat()
+        now_ms = int(now.timestamp() * 1000)
         referral_id = _gen_id("ref")
         referral = Referral(
             referralId=referral_id,
@@ -107,17 +112,47 @@ class SojournService:
             volunteerAssisted=req.volunteerAssisted,
             language=req.language,
             clientRequestId=req.clientRequestId,
+            clientSessionId=req.clientSessionId,
             createdAt=now_iso,
             updatedAt=now_iso,
         )
-        self.repo.put_referral(referral)
+
+        if req.clientRequestId:
+            idem_key = f"{req.clientSessionId}:{req.clientRequestId}"
+            req_hash = self._request_hash(req)
+            exp_dt = now + timedelta(seconds=self.IDEMPOTENCY_RETENTION_SECONDS)
+            idem_rec = IdempotencyRecord(
+                idempotencyKey=idem_key,
+                referralId=referral_id,
+                requestHash=req_hash,
+                createdAt=now_iso,
+                expiresAt=exp_dt.isoformat(),
+                expiresAtEpochMs=int(exp_dt.timestamp() * 1000),
+            )
+            try:
+                self.repo.create_referral_idempotent_tx(referral, idem_rec, now_epoch_ms=now_ms)
+            except ConflictError:
+                existing_idem = self.repo.get_idempotency_record(idem_key)
+                if existing_idem and existing_idem.expiresAtEpochMs > now_ms:
+                    if existing_idem.requestHash != req_hash:
+                        raise ConflictError(
+                            "Idempotency key reused with a different request payload",
+                            reasons=["IdempotencyPayloadMismatch"],
+                        )
+                    existing_ref = self.repo.get_referral(existing_idem.referralId)
+                    attempts = self.repo.list_attempts_for_referral(existing_ref.referralId)
+                    return {"referral": existing_ref, "attempts": attempts, "deduplicated": True}
+                raise
+        else:
+            self.repo.put_referral(referral)
+
         self._record_audit(
             referral_id=referral_id,
             event_type="REFERRAL_CREATED",
             actor_type="ATTENDANT",
             actor_id="helpdesk-triage",
             summary=f"Referral created for {req.headcount} guest(s), budget <= INR {req.budgetCapInr}",
-            db_operation="PutItem(sojourn-referrals)",
+            db_operation="TransactWriteItems(Idempotency + Referral)" if req.clientRequestId else "PutItem(sojourn-referrals)",
             db_outcome="SUCCESS",
         )
 

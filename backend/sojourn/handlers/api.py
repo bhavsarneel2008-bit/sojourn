@@ -314,6 +314,10 @@ def ops_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
             })
 
         if method == "POST" and path.rstrip("/") == "/ops/reset":
+            if os.environ.get("SOJOURN_LOCAL_ONLY", "1") == "1":
+                ip = event.get("requestContext", {}).get("identity", {}).get("sourceIp", "127.0.0.1")
+                if ip not in {"127.0.0.1", "::1", "testclient"}:
+                    return _response(403, {"error": "FORBIDDEN", "message": "Local-only admin operation"})
             facilities = repo.reset_demo_data(now=svc._now())
             return _response(200, {
                 "reset": True,
@@ -321,8 +325,19 @@ def ops_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
             })
 
         if method == "POST" and path.rstrip("/") == "/ops/sweep":
+            if os.environ.get("SOJOURN_LOCAL_ONLY", "1") == "1":
+                ip = event.get("requestContext", {}).get("identity", {}).get("sourceIp", "127.0.0.1")
+                if ip not in {"127.0.0.1", "::1", "testclient"}:
+                    return _response(403, {"error": "FORBIDDEN", "message": "Local-only admin operation"})
             return _response(200, svc.sweep_expired_attempts())
 
         return _response(404, {"error": "NOT_FOUND", "message": "Route not found"})
     except Exception as exc:
         return _handle_error(exc)
+
+
+def sweep_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
+    """Scheduled AWS Lambda / EventBridge-compatible expiration sweep handler."""
+    _, svc = get_service()
+    result = svc.sweep_expired_attempts()
+    return {"statusCode": 200, "body": json.dumps(result)}

@@ -8,8 +8,12 @@ or in-process `moto` DynamoDB (`mock_aws`).
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
 import sys
+import threading
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Callable
 
@@ -26,6 +30,7 @@ from sojourn.handlers.api import (
     attempts_handler,
     configure_runtime,
     facilities_handler,
+    get_service,
     ops_handler,
     referrals_handler,
 )
@@ -33,7 +38,23 @@ from sojourn.repository import DynamoDBRepository
 from sojourn.service import SojournService
 
 
+logger = logging.getLogger("sojourn.local_server")
 _MOTO_CTX: Any = None
+
+
+class _LocalMotoClientWrapper:
+    """Wraps in-process Moto DynamoDB client for local dev server only."""
+
+    def __init__(self, inner: Any) -> None:
+        self._inner = inner
+        self._lock = threading.RLock()
+
+    def transact_write_items(self, **kwargs: Any) -> Any:
+        with self._lock:
+            return self._inner.transact_write_items(**kwargs)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
 
 
 def init_local_runtime() -> None:
@@ -43,12 +64,19 @@ def init_local_runtime() -> None:
         os.environ["SOJOURN_RUNTIME_MODE"] = f"LOCAL_LAMBDA_ADAPTER_DYNAMODB ({endpoint})"
         repo = DynamoDBRepository(endpoint_url=endpoint)
     else:
+        import boto3
         from moto import mock_aws
 
         os.environ["SOJOURN_RUNTIME_MODE"] = "LOCAL_LAMBDA_ADAPTER_MOTO_DYNAMODB"
         _MOTO_CTX = mock_aws()
         _MOTO_CTX.start()
-        repo = DynamoDBRepository()
+        raw_client = boto3.client(
+            "dynamodb",
+            region_name="ap-south-1",
+            aws_access_key_id="local",
+            aws_secret_access_key="local",
+        )
+        repo = DynamoDBRepository(client=_LocalMotoClientWrapper(raw_client))
 
     repo.ensure_tables()
     repo.seed_facilities()
@@ -60,7 +88,42 @@ def init_local_runtime() -> None:
 
 init_local_runtime()
 
-app = FastAPI(title="Sojourn Local Lambda API Adapter", version="0.1.0")
+
+async def _expiry_worker(stop_event: asyncio.Event, interval_sec: float) -> None:
+    while not stop_event.is_set():
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=interval_sec)
+            break
+        except asyncio.TimeoutError:
+            pass
+        try:
+            _, svc = get_service()
+            res = await asyncio.to_thread(svc.sweep_expired_attempts)
+            if res.get("expiredCount", 0) > 0:
+                logger.info("Auto-expired %s attempt(s); cascaded=%s", res["expiredCount"], res["cascadedReferralIds"])
+        except Exception as exc:
+            logger.warning("Expiry sweep error: %s", exc)
+
+
+@asynccontextmanager
+async def lifespan(app_instance: FastAPI):
+    interval = float(os.environ.get("SOJOURN_SWEEP_INTERVAL_SECONDS", "1.0"))
+    stop_event = asyncio.Event()
+    task = asyncio.create_task(_expiry_worker(stop_event, interval))
+    app_instance.state.expiry_task = task
+    app_instance.state.expiry_stop = stop_event
+    try:
+        yield
+    finally:
+        stop_event.set()
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+
+app = FastAPI(title="Sojourn Local Lambda API Adapter", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -182,3 +245,9 @@ async def ops_reset(request: Request) -> Response:
 @app.post("/ops/sweep")
 async def ops_sweep(request: Request) -> Response:
     return await _dispatch(request, ops_handler, {})
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="127.0.0.1", port=8001)

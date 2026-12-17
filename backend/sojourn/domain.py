@@ -193,7 +193,8 @@ class CreateReferralRequest(BaseModel):
     budgetCapInr: int = Field(ge=0, le=150)
     volunteerAssisted: bool = False
     language: str = Field(default="en", pattern=r"^(en|hi)$")
-    clientRequestId: Optional[str] = Field(default=None, max_length=64)
+    clientRequestId: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    clientSessionId: str = Field(default="default", min_length=1, max_length=64)
 
     @model_validator(mode="after")
     def validate_group(self) -> "CreateReferralRequest":
@@ -224,6 +225,7 @@ class Referral(BaseModel):
     requiredDocumentsVerifiedInPerson: Optional[bool] = None
     documentsVerifiedAt: Optional[str] = None
     clientRequestId: Optional[str] = None
+    clientSessionId: str = "default"
     createdAt: str
     updatedAt: str
     admittedAt: Optional[str] = None
@@ -264,6 +266,17 @@ class CedarEvaluationTrace(BaseModel):
     determiningPolicies: list[str] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
     engine: str = "cedarpy"
+
+
+class IdempotencyRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    idempotencyKey: str
+    referralId: str
+    requestHash: str
+    createdAt: str
+    expiresAt: str
+    expiresAtEpochMs: int
 
 
 class AuditEvent(BaseModel):

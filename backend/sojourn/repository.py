@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
@@ -16,6 +15,7 @@ from sojourn.domain import (
     AttemptStatus,
     AuditEvent,
     Facility,
+    IdempotencyRecord,
     Referral,
     ReferralStatus,
     RejectReason,
@@ -92,6 +92,7 @@ class DynamoDBRepository:
         referrals_table: str = "sojourn-referrals",
         attempts_table: str = "sojourn-attempts",
         audit_table: str = "sojourn-audit-events",
+        idempotency_table: str = "sojourn-idempotency",
     ) -> None:
         self.client = client or boto3.client(
             "dynamodb",
@@ -104,16 +105,7 @@ class DynamoDBRepository:
         self.referrals_table = referrals_table
         self.attempts_table = attempts_table
         self.audit_table = audit_table
-        # Moto's in-memory transact_write_items is not thread-safe under concurrent Python threads;
-        # real DynamoDB Local / AWS DynamoDB provides server-side ACID serialization.
-        self._tx_lock = threading.RLock() if endpoint_url is None else None
-
-    def _transact_write(self, items: list[dict[str, Any]]) -> None:
-        if self._tx_lock is not None:
-            with self._tx_lock:
-                self.client.transact_write_items(TransactItems=items)
-        else:
-            self.client.transact_write_items(TransactItems=items)
+        self.idempotency_table = idempotency_table
 
     def ensure_tables(self) -> None:
         existing = set(self.client.list_tables().get("TableNames", []))
@@ -198,6 +190,14 @@ class DynamoDBRepository:
                 ],
             )
 
+        if self.idempotency_table not in existing:
+            self.client.create_table(
+                TableName=self.idempotency_table,
+                BillingMode="PAY_PER_REQUEST",
+                AttributeDefinitions=[{"AttributeName": "idempotencyKey", "AttributeType": "S"}],
+                KeySchema=[{"AttributeName": "idempotencyKey", "KeyType": "HASH"}],
+            )
+
     def seed_facilities(self, seed_path: Optional[Path] = None, now: Optional[datetime] = None) -> list[Facility]:
         path = seed_path or DEFAULT_SEED_PATH
         raw_list = json.loads(path.read_text(encoding="utf-8"))
@@ -223,6 +223,7 @@ class DynamoDBRepository:
             (self.attempts_table, "attemptId"),
             (self.audit_table, "eventId"),
             (self.facilities_table, "facilityId"),
+            (self.idempotency_table, "idempotencyKey"),
         ]:
             resp = self.client.scan(TableName=table, ProjectionExpression=key_name)
             for item in resp.get("Items", []):
@@ -379,10 +380,62 @@ class DynamoDBRepository:
         attempts.sort(key=lambda a: a.createdAt, reverse=True)
         return attempts
 
+    def get_idempotency_record(self, idempotency_key: str) -> Optional[IdempotencyRecord]:
+        resp = self.client.get_item(
+            TableName=self.idempotency_table,
+            Key={"idempotencyKey": {"S": idempotency_key}},
+            ConsistentRead=True,
+        )
+        item = resp.get("Item")
+        if not item:
+            return None
+        return IdempotencyRecord.model_validate(_deserialize_item(item))
+
+    def create_referral_idempotent_tx(
+        self,
+        referral: Referral,
+        idempotency_record: IdempotencyRecord,
+        now_epoch_ms: int,
+    ) -> None:
+        """Atomically claim idempotency key (if absent or expired) and persist Referral."""
+        try:
+            self.client.transact_write_items(
+                TransactItems=[
+                    {
+                        "Put": {
+                            "TableName": self.idempotency_table,
+                            "Item": _serialize_item(idempotency_record.model_dump(mode="json")),
+                            "ConditionExpression": (
+                                "attribute_not_exists(idempotencyKey) OR expiresAtEpochMs <= :now_ms"
+                            ),
+                            "ExpressionAttributeValues": {":now_ms": {"N": str(now_epoch_ms)}},
+                        }
+                    },
+                    {
+                        "Put": {
+                            "TableName": self.referrals_table,
+                            "Item": _serialize_item(referral.model_dump(mode="json")),
+                            "ConditionExpression": "attribute_not_exists(referralId)",
+                        }
+                    },
+                ]
+            )
+        except ClientError as exc:
+            reasons = [
+                r.get("Code", "Unknown")
+                for r in exc.response.get("CancellationReasons", [])
+                if r.get("Code") and r.get("Code") != "None"
+            ]
+            raise ConflictError(
+                f"Idempotent referral creation conflict: {', '.join(reasons) or str(exc)}",
+                reasons=reasons,
+            ) from exc
+
     def start_attempt_tx(self, referral: Referral, attempt: Attempt) -> None:
         """Atomically create an Attempt and point Referral.activeAttemptId to it."""
         try:
-            self._transact_write([
+            self.client.transact_write_items(
+                TransactItems=[
                     {
                         "Put": {
                             "TableName": self.attempts_table,
@@ -414,7 +467,8 @@ class DynamoDBRepository:
                             },
                         }
                     },
-                ])
+                ]
+            )
         except ClientError as exc:
             raise ConflictError(f"Failed to start attempt transaction: {exc}") from exc
 
@@ -429,7 +483,8 @@ class DynamoDBRepository:
     ) -> None:
         """Atomically accept attempt, confirm referral, and decrement facility capacity."""
         try:
-            self._transact_write([
+            self.client.transact_write_items(
+                TransactItems=[
                     {
                         "Update": {
                             "TableName": self.attempts_table,
@@ -493,7 +548,8 @@ class DynamoDBRepository:
                             },
                         }
                     },
-                ])
+                ]
+            )
         except ClientError as exc:
             reasons = [
                 r.get("Code", "Unknown")
@@ -587,7 +643,8 @@ class DynamoDBRepository:
         if not referral.confirmedFacilityId:
             raise ConflictError("Referral has no confirmedFacilityId to release")
         try:
-            self._transact_write([
+            self.client.transact_write_items(
+                TransactItems=[
                 {
                     "Update": {
                         "TableName": self.referrals_table,

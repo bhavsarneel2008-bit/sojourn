@@ -17,6 +17,7 @@ Globals:
         REFERRALS_TABLE: sojourn-referrals
         ATTEMPTS_TABLE: sojourn-attempts
         AUDIT_EVENTS_TABLE: sojourn-audit-events
+        IDEMPOTENCY_TABLE: sojourn-idempotency
         DEMO_TIMEOUT_SECONDS: "10"
         PROD_TIMEOUT_SECONDS: "300"
   Api:
@@ -251,3 +252,15 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
+
+  IdempotencyTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: sojourn-idempotency
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: idempotencyKey
+          AttributeType: S
+      KeySchema:
+        - AttributeName: idempotencyKey
+          KeyType: HASH
