@@ -219,8 +219,8 @@ def referrals_handler(event: dict[str, Any], context: Any = None) -> dict[str, A
             req = CreateReferralRequest.model_validate(body)
             result = svc.create_referral(req)
             return _response(201 if not result["deduplicated"] else 200, {
-                "referral": result["referral"].model_dump(mode="json"),
-                "attempts": [a.model_dump(mode="json") for a in result["attempts"]],
+                "referral": _redact_referral_for_lookup(result["referral"].model_dump(mode="json")),
+                "attempts": [_redact_attempt_for_lookup(a.model_dump(mode="json")) for a in result["attempts"]],
                 "deduplicated": result["deduplicated"],
             })
 

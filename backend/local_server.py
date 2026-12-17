@@ -43,7 +43,14 @@ _MOTO_CTX: Any = None
 
 
 class _LocalMotoClientWrapper:
-    """Wraps in-process Moto DynamoDB client for local dev server only."""
+    """Wraps in-process Moto DynamoDB client for local dev server only.
+
+    Serializes mutating DynamoDB operations (transact_write_items, update_item,
+    put_item, delete_item, batch_write_item) under a single RLock so Moto's
+    in-memory dictionaries do not race across concurrent API calls. Read-only
+    operations remain unlocked. Real AWS / DynamoDB Local clients are never
+    wrapped by this class.
+    """
 
     def __init__(self, inner: Any) -> None:
         self._inner = inner
@@ -52,6 +59,22 @@ class _LocalMotoClientWrapper:
     def transact_write_items(self, **kwargs: Any) -> Any:
         with self._lock:
             return self._inner.transact_write_items(**kwargs)
+
+    def update_item(self, **kwargs: Any) -> Any:
+        with self._lock:
+            return self._inner.update_item(**kwargs)
+
+    def put_item(self, **kwargs: Any) -> Any:
+        with self._lock:
+            return self._inner.put_item(**kwargs)
+
+    def delete_item(self, **kwargs: Any) -> Any:
+        with self._lock:
+            return self._inner.delete_item(**kwargs)
+
+    def batch_write_item(self, **kwargs: Any) -> Any:
+        with self._lock:
+            return self._inner.batch_write_item(**kwargs)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._inner, name)
