@@ -102,3 +102,12 @@ def test_invalid_facility_records_rejected() -> None:
     bad_hi = dict(valid, nameHi="")
     with pytest.raises(ValidationError):
         Facility.model_validate(bad_hi)
+
+
+def test_public_listing_only_never_has_simulated_beds_or_fabricated_occupancy(ddb_repo) -> None:
+    for fac in ddb_repo.list_facilities():
+        assert fac.publishedOccupancy is None, f"{fac.facilityId} should not fabricate publishedOccupancy"
+        if fac.operationalMode.value == "PUBLIC_LISTING_ONLY":
+            assert fac.verifiedAvailableBeds == 0
+            assert fac.acceptingRequests is False
+            assert fac.operatorVerifiedAt is None

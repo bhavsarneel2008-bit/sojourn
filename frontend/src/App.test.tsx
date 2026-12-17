@@ -21,6 +21,7 @@ function createMockBackend() {
       admissionPolicyStatus: 'VERIFIED',
       acceptingRequests: true,
       operationalMode: 'SIMULATED_OPERATOR',
+      walkingDistanceMeters: 140,
       rules: {
         maxChargeInr: 0,
         allowsWomenAndChildren: true,
@@ -32,6 +33,36 @@ function createMockBackend() {
       },
       version: 1,
       freshnessStatus: 'FRESH',
+    },
+    {
+      facilityId: 'aiims-aashray',
+      nameEn: 'Aashray / CRPF Vishram Sadan (AIIMS)',
+      nameHi: 'आश्रय / सीआरपीएफ विश्राम सदन (एम्स)',
+      category: 'AIIMS_VISHRAM_SADAN',
+      addressEn: 'AIIMS New Delhi Campus',
+      addressHi: 'एम्स नई दिल्ली परिसर',
+      publishedCapacity: 300,
+      sourceName: 'AIIMS Memo',
+      sourceUrl: 'https://www.aiims.edu/',
+      sourceDate: '2024-01-10',
+      sourceUpdatedAt: '2024-01-10T00:00:00Z',
+      operatorVerifiedAt: null,
+      verifiedAvailableBeds: 0,
+      admissionPolicyStatus: 'UNVERIFIED',
+      acceptingRequests: false,
+      operationalMode: 'PUBLIC_LISTING_ONLY',
+      walkingDistanceMeters: null,
+      rules: {
+        maxChargeInr: 0,
+        allowsWomenAndChildren: false,
+        allowsSoloMale: false,
+        maleOnly: false,
+        wheelchairAccessibleVerified: false,
+        elderlyFriendlyVerified: false,
+        requiresHospitalSlipInPerson: true,
+      },
+      version: 1,
+      freshnessStatus: 'BLOCKED',
     },
   ];
 
@@ -289,6 +320,12 @@ describe('Sojourn Redesigned Product Workflow Suite', () => {
 
     render(<App />);
     fireEvent.click(screen.getByText('Find accommodation'));
+    await waitFor(() => {
+      expect(screen.getByText('8 simulated beds')).toBeInTheDocument();
+      expect(screen.getByText('~140m (est.)')).toBeInTheDocument();
+      expect(screen.getByText('Public Historical Listing')).toBeInTheDocument();
+      expect(screen.getByText('300 historical cap (unverified)')).toBeInTheDocument();
+    });
     fireEvent.click(screen.getByText('Continue'));
     fireEvent.click(screen.getByLabelText('Increase beds')); // 2 -> 3
     fireEvent.click(screen.getByText('Subsidised up to ₹150 / night'));
@@ -391,6 +428,12 @@ describe('Sojourn Redesigned Product Workflow Suite', () => {
 
     render(<App />);
     fireEvent.click(screen.getByText('Find accommodation'));
+    await waitFor(() => {
+      expect(screen.getByText('8 simulated beds')).toBeInTheDocument();
+      expect(screen.getByText('~140m (est.)')).toBeInTheDocument();
+      expect(screen.getByText('Public Historical Listing')).toBeInTheDocument();
+      expect(screen.getByText('300 historical cap (unverified)')).toBeInTheDocument();
+    });
     fireEvent.click(screen.getByText('Continue'));
     fireEvent.click(screen.getByText('Continue'));
     fireEvent.click(screen.getByText('Request Confirmed Placement'));
@@ -442,6 +485,12 @@ describe('Sojourn Redesigned Product Workflow Suite', () => {
 
     render(<App />);
     fireEvent.click(screen.getByText('Find accommodation'));
+    await waitFor(() => {
+      expect(screen.getByText('8 simulated beds')).toBeInTheDocument();
+      expect(screen.getByText('~140m (est.)')).toBeInTheDocument();
+      expect(screen.getByText('Public Historical Listing')).toBeInTheDocument();
+      expect(screen.getByText('300 historical cap (unverified)')).toBeInTheDocument();
+    });
     fireEvent.click(screen.getByText('Continue'));
     fireEvent.click(screen.getByText('Continue'));
     fireEvent.click(screen.getByText('Request Confirmed Placement'));

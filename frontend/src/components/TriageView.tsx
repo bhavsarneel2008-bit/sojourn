@@ -282,9 +282,12 @@ export const TriageView: React.FC<Props> = ({
                           {fac.rules.maxChargeInr === 0 ? 'Free (₹0)' : `Up to ₹${fac.rules.maxChargeInr}`}
                         </span>
                         {fac.walkingDistanceMeters !== null && fac.walkingDistanceMeters !== undefined && (
-                          <span className="px-2 py-0.5 rounded bg-white border border-[#E5E0D8] font-mono inline-flex items-center gap-1">
+                          <span
+                            title="Illustrative demonstration estimate (no GPS/routing)"
+                            className="px-2 py-0.5 rounded bg-white border border-[#E5E0D8] font-mono inline-flex items-center gap-1"
+                          >
                             <Footprints className="w-3 h-3" aria-hidden="true" />
-                            {fac.walkingDistanceMeters}m
+                            ~{fac.walkingDistanceMeters}m (est.)
                           </span>
                         )}
                         <span className="px-2 py-0.5 rounded bg-white border border-[#E5E0D8] font-mono">
@@ -636,7 +639,7 @@ export const TriageView: React.FC<Props> = ({
             AIIMS New Delhi &amp; DUSIB Cluster ({facilities.length})
           </h3>
           <span className="text-xs text-[#57534E]">
-            Public listings are excluded until operator-verified
+            Application-defined freshness · Public listings excluded until confirmed
           </span>
         </div>
 
@@ -673,12 +676,15 @@ export const TriageView: React.FC<Props> = ({
                   </span>
                   <span className="px-2 py-0.5 rounded bg-[#F7F5F0] border border-[#E5E0D8] font-mono tabular-nums text-[#111110]">
                     {isSimVerified
-                      ? `${fac.verifiedAvailableBeds} beds (sim)`
-                      : `${fac.publishedCapacity} historical cap`}
+                      ? `${fac.verifiedAvailableBeds} simulated beds`
+                      : `${fac.publishedCapacity} historical cap (unverified)`}
                   </span>
                   {fac.walkingDistanceMeters !== null && fac.walkingDistanceMeters !== undefined && (
-                    <span className="px-2 py-0.5 rounded bg-[#F7F5F0] border border-[#E5E0D8] font-mono text-[#57534E]">
-                      {fac.walkingDistanceMeters}m walk
+                    <span
+                      title="Illustrative demonstration estimate (no GPS/routing)"
+                      className="px-2 py-0.5 rounded bg-[#F7F5F0] border border-[#E5E0D8] font-mono text-[#57534E]"
+                    >
+                      ~{fac.walkingDistanceMeters}m (est.)
                     </span>
                   )}
                   <span className="px-2 py-0.5 rounded bg-[#F7F5F0] border border-[#E5E0D8] font-mono text-[#57534E]">

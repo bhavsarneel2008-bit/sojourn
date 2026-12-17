@@ -89,7 +89,9 @@ export const OpsDashboard: React.FC<Props> = ({ lang, facilities }) => {
             </div>
 
             <div className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-3 shadow-editorial">
-              <h3 className="text-base font-semibold text-[#111110]">Facility Freshness Distribution</h3>
+              <h3 className="text-base font-semibold text-[#111110]">
+                Facility Freshness Distribution (App Thresholds)
+              </h3>
               <div className="grid grid-cols-2 gap-3 text-sm">
                 {Object.entries(metrics.facilityFreshnessCounts).map(([status, count]) => (
                   <div key={status} className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] p-3 flex justify-between">
