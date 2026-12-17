@@ -37,13 +37,13 @@ function createMockBackend() {
 
   let pendingAttempts: Array<Record<string, unknown>> = [];
   let auditEvents: Array<Record<string, unknown>> = [];
-  const calls: Array<{ url: string; method: string; body?: string; headers?: Record<string, string> }> = [];
+  const calls: Array<{ url: string; method: string; body?: string }> = [];
 
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = (init?.method ?? 'GET').toUpperCase();
     const bodyStr = typeof init?.body === 'string' ? init.body : undefined;
-    calls.push({ url, method, body: bodyStr, headers: init?.headers as Record<string, string> | undefined });
+    calls.push({ url, method, body: bodyStr });
 
     if (url.endsWith('/facilities')) {
       return new Response(JSON.stringify({ facilities }), { status: 200 });
@@ -131,6 +131,32 @@ function createMockBackend() {
         { status: 201 }
       );
     }
+    if (url.endsWith('/referrals/ref-lookup') && method === 'GET') {
+      return new Response(
+        JSON.stringify({
+          referral: {
+            referralId: 'ref-lookup',
+            referralCode: 'SJN-LOOK1',
+            status: 'CONFIRMED',
+            headcount: 1,
+            hasWomenOrChildren: false,
+            soloMale: true,
+            elderlyPresent: false,
+            wheelchairRequired: false,
+            budgetCapInr: 0,
+            volunteerAssisted: false,
+            language: 'en',
+            confirmedFacilityId: 'dusib-584',
+            triedFacilityIds: ['dusib-584'],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            version: 2,
+          },
+          attempts: [],
+        }),
+        { status: 200 }
+      );
+    }
     if (url.endsWith('/attempts/att-1/accept') && method === 'POST') {
       pendingAttempts = [];
       return new Response(
@@ -185,30 +211,6 @@ function createMockBackend() {
         { status: 200 }
       );
     }
-    if (url.endsWith('/referrals/ref-test1/cancel') && method === 'POST') {
-      return new Response(
-        JSON.stringify({
-          referral: {
-            referralId: 'ref-test1',
-            referralCode: 'SJN-ABC12',
-            status: 'CANCELLED',
-            headcount: 3,
-            hasWomenOrChildren: true,
-            soloMale: false,
-            elderlyPresent: false,
-            wheelchairRequired: false,
-            budgetCapInr: 150,
-            volunteerAssisted: false,
-            language: 'en',
-            triedFacilityIds: ['dusib-584'],
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            version: 2,
-          },
-        }),
-        { status: 200 }
-      );
-    }
     if (url.endsWith('/ops/metrics')) {
       return new Response(
         JSON.stringify({
@@ -253,28 +255,30 @@ function createMockBackend() {
   return { fetchMock, calls, setPending: (a: Array<Record<string, unknown>>) => { pendingAttempts = a; } };
 }
 
-describe('Sojourn Frontend Workflow Suite', () => {
+describe('Sojourn Redesigned Product Workflow Suite', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('switches between English and Hindi across triage steps', async () => {
+  it('renders editorial Overview landing page and switches between English and Hindi', async () => {
     const { fetchMock } = createMockBackend();
     globalThis.fetch = fetchMock as typeof fetch;
 
     render(<App />);
-    expect(screen.getByText('Step 1 — Who needs accommodation?')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'A place to rest. A clearer way to find it.' })).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Switch language'));
+    expect(screen.getByRole('heading', { name: 'ठहरने की जगह। उसे पाने का एक स्पष्ट रास्ता।' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('आवास अनुरोध करें'));
     expect(screen.getByText('चरण 1 — किसे आवास की आवश्यकता है?')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('आगे बढ़ें'));
-    expect(screen.getByText('चरण 2 — समूह का आकार और बजट')).toBeInTheDocument();
   });
 
-  it('submits triage with headcount/budget, shows pending cascade, and allows operator acceptance to QR pass', async () => {
+  it('completes 3-step triage, shows facility provenance, confirms via Operator dialog, and renders QR pass', async () => {
     const { fetchMock, calls } = createMockBackend();
     globalThis.fetch = fetchMock as typeof fetch;
 
     render(<App />);
+    fireEvent.click(screen.getByText('Find accommodation'));
     fireEvent.click(screen.getByText('Continue'));
     fireEvent.click(screen.getByLabelText('Increase beds')); // 2 -> 3
     fireEvent.click(screen.getByText('Subsidised up to ₹150 / night'));
@@ -282,33 +286,48 @@ describe('Sojourn Frontend Workflow Suite', () => {
     fireEvent.click(screen.getByText('Request Confirmed Placement'));
 
     await waitFor(() => {
-      expect(screen.getByText('Waiting for operator confirmation...')).toBeInTheDocument();
+      expect(screen.getByText('Waiting for facility operator response...')).toBeInTheDocument();
+      expect(screen.getByText('SIMULATED_OPERATOR')).toBeInTheDocument();
     });
 
     const postCall = calls.find((c) => c.url.endsWith('/referrals') && c.method === 'POST');
     expect(postCall).toBeTruthy();
     expect(JSON.parse(postCall!.body!)).toMatchObject({ headcount: 3, budgetCapInr: 150 });
 
-    // Switch to Operator Console and accept the pending request
     fireEvent.click(screen.getByText('Operator Console'));
     await waitFor(() => {
       expect(screen.getByText('Accept & Reserve')).toBeInTheDocument();
     });
     fireEvent.click(screen.getByText('Accept & Reserve'));
+    // Confirm consequential action in modal
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => {
       expect(screen.getByText(/Confirmed SJN-ABC12/)).toBeInTheDocument();
     });
 
-    // Switch back to Triage and verify QR pass & Cancel button
-    fireEvent.click(screen.getByText('Attendant Triage'));
+    fireEvent.click(screen.getByText('Find Shelter'));
     await waitFor(() => {
       expect(screen.getByText('SJN-ABC12')).toBeInTheDocument();
       expect(screen.getByLabelText('Referral QR Code')).toBeInTheDocument();
     });
   });
 
-  it('supports operator capacity verification, pause intake, and rejection', async () => {
+  it('supports existing referral lookup from Find Shelter', async () => {
+    const { fetchMock } = createMockBackend();
+    globalThis.fetch = fetchMock as typeof fetch;
+
+    render(<App />);
+    fireEvent.click(screen.getByText('Find accommodation'));
+    fireEvent.change(screen.getByLabelText('Already have a Referral ID?'), { target: { value: 'ref-lookup' } });
+    fireEvent.click(screen.getByText('View Referral'));
+
+    await waitFor(() => {
+      expect(screen.getByText('SJN-LOOK1')).toBeInTheDocument();
+    });
+  });
+
+  it('supports operator capacity verification, pause intake confirmation, and rejection', async () => {
     const { fetchMock, calls, setPending } = createMockBackend();
     setPending([
       {
@@ -331,19 +350,20 @@ describe('Sojourn Frontend Workflow Suite', () => {
     globalThis.fetch = fetchMock as typeof fetch;
 
     render(<App />);
-    fireEvent.click(screen.getByText('Operator Console'));
+    fireEvent.click(screen.getByText('For facility operators'));
 
     await waitFor(() => {
       expect(screen.getByText('FULL')).toBeInTheDocument();
     });
 
     fireEvent.change(screen.getByLabelText('Available beds count'), { target: { value: '12' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Verify Capacity' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Verify Available Beds' }));
     await waitFor(() => {
       expect(screen.getByText('Capacity verified: 12 available beds.')).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByText('Pause Intake'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => {
       expect(calls.some((c) => c.url.includes('/pause') && c.body?.includes('"paused":true'))).toBe(true);
     });
@@ -351,7 +371,7 @@ describe('Sojourn Frontend Workflow Suite', () => {
     fireEvent.click(screen.getByText('FULL'));
     await waitFor(() => {
       expect(screen.getByText(/Rejected \(FULL\)/)).toBeInTheDocument();
-      expect(screen.getByText('No pending requests for this facility.')).toBeInTheDocument();
+      expect(screen.getByText('No pending requests for this facility right now.')).toBeInTheDocument();
     });
   });
 
@@ -360,16 +380,17 @@ describe('Sojourn Frontend Workflow Suite', () => {
     globalThis.fetch = fetchMock as typeof fetch;
 
     render(<App />);
+    fireEvent.click(screen.getByText('Find accommodation'));
     fireEvent.click(screen.getByText('Continue'));
     fireEvent.click(screen.getByText('Continue'));
     fireEvent.click(screen.getByText('Request Confirmed Placement'));
     await waitFor(() => {
-      expect(screen.getByText('Waiting for operator confirmation...')).toBeInTheDocument();
+      expect(screen.getByText('Waiting for facility operator response...')).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByText('Operations'));
     await waitFor(() => {
-      expect(screen.getByText('Unmet-Demand & Operations Dashboard')).toBeInTheDocument();
+      expect(screen.getByText('Operations & Unmet-Demand Dashboard')).toBeInTheDocument();
       expect(screen.getByText('Total Requests (Simulated)')).toBeInTheDocument();
     });
 
@@ -391,6 +412,7 @@ describe('Sojourn Frontend Workflow Suite', () => {
     }) as typeof fetch;
 
     render(<App />);
+    fireEvent.click(screen.getByText('Find accommodation'));
     fireEvent.click(screen.getByText('Continue'));
     fireEvent.click(screen.getByText('Continue'));
     fireEvent.click(screen.getByText('Request Confirmed Placement'));

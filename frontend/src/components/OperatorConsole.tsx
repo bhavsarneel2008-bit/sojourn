@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, PauseCircle, PlayCircle, RefreshCw, ShieldAlert, XCircle } from 'lucide-react';
+import { CheckCircle2, PauseCircle, PlayCircle, RefreshCw, XCircle } from 'lucide-react';
 import { api } from '../api/client';
 import { t } from '../i18n/translations';
 import type { Attempt, Facility, Language, Referral, RejectReason } from '../types/sojourn';
+import { AlertBanner, ConfirmDialog, FreshnessBadge } from './ui/Primitives';
 
 const OPERATOR_OPTIONS = [
   { operatorId: 'op-dusib-584', facilityId: 'dusib-584', label: 'DUSIB NS-584 (Gate 2) [Simulated]' },
@@ -39,6 +40,12 @@ export const OperatorConsole: React.FC<Props> = ({
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<
+    | { type: 'accept'; attempt: Attempt }
+    | { type: 'pause' }
+    | { type: 'noshow' }
+    | null
+  >(null);
   const [nowMs, setNowMs] = useState(Date.now());
 
   const loadAttempts = async () => {
@@ -46,7 +53,7 @@ export const OperatorConsole: React.FC<Props> = ({
       const res = await api.listFacilityAttempts(op.facilityId);
       setAttempts(res.attempts);
     } catch {
-      // ignore
+      // ignore transient poll failure
     }
   };
 
@@ -64,7 +71,7 @@ export const OperatorConsole: React.FC<Props> = ({
     };
   }, [op.facilityId]);
 
-  const handleAccept = async (att: Attempt) => {
+  const executeAccept = async (att: Attempt) => {
     setBusy(true);
     setError(null);
     setStatusMsg(null);
@@ -113,13 +120,14 @@ export const OperatorConsole: React.FC<Props> = ({
     }
   };
 
-  const handleTogglePause = async () => {
+  const executeTogglePause = async () => {
     if (!facility) return;
     setBusy(true);
     setError(null);
     try {
       await api.pauseIntake(facility.facilityId, op.operatorId, facility.acceptingRequests);
       await onRefreshFacilities();
+      setStatusMsg(facility.acceptingRequests ? 'Facility intake paused.' : 'Facility intake resumed.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Toggle intake failed');
     } finally {
@@ -137,6 +145,7 @@ export const OperatorConsole: React.FC<Props> = ({
         : await api.confirmArrival(arrivalRefId, op.operatorId, arrivalCode, docsVerified);
       setStatusMsg(`Referral ${res.referral.referralCode} -> ${res.referral.status}`);
       onReferralUpdate(res.referral, attempts);
+      await onRefreshFacilities();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Arrival action failed');
     } finally {
@@ -147,18 +156,18 @@ export const OperatorConsole: React.FC<Props> = ({
   const pendingAttempts = attempts.filter((a) => a.status === 'PENDING');
 
   return (
-    <div className="space-y-6">
-      {/* Operator Identity & Facility Status */}
-      <div className="rounded-2xl bg-slate-900 border border-slate-800 p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div className="space-y-6 text-[#F4F1EA]">
+      {/* Operator Identity & Capacity Provenance */}
+      <div className="rounded-2xl bg-[#161B22] border border-[#2A313C] p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-2">
-          <label htmlFor="op-select" className="text-sm font-medium text-slate-400 block">
+          <label htmlFor="op-select" className="text-sm font-medium text-slate-300 block">
             {t(lang, 'operatorSelect')}
           </label>
           <select
             id="op-select"
             value={selectedIdx}
             onChange={(e) => setSelectedIdx(Number(e.target.value))}
-            className="bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-base text-slate-100"
+            className="bg-[#0D1117] border border-[#2A313C] rounded-xl px-4 py-2.5 text-base text-[#F4F1EA] min-h-[44px]"
           >
             {OPERATOR_OPTIONS.map((o, idx) => (
               <option key={o.operatorId} value={idx}>
@@ -170,30 +179,35 @@ export const OperatorConsole: React.FC<Props> = ({
 
         {facility && (
           <div className="flex flex-wrap items-center gap-3">
-            <span className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-sm">
-              Freshness: <strong className="text-amber-400">{facility.freshnessStatus}</strong>
-            </span>
-            <span className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-sm">
-              Verified Beds: <strong className="text-emerald-400">{facility.verifiedAvailableBeds}</strong>
-            </span>
+            <div className="px-3.5 py-2 rounded-xl bg-[#0D1117] border border-[#2A313C] text-sm flex items-center gap-2">
+              <span className="text-slate-400">Freshness:</span>
+              <FreshnessBadge freshness={facility.freshnessStatus} dark />
+            </div>
+            <div className="px-3.5 py-2 rounded-xl bg-[#0D1117] border border-[#2A313C] text-sm">
+              <span className="text-slate-400">Published: </span>
+              <strong className="font-mono text-slate-200 tabular-nums">{facility.publishedCapacity}</strong>
+              <span className="text-slate-500 mx-2">·</span>
+              <span className="text-slate-400">Verified (Sim): </span>
+              <strong className="font-mono text-teal-300 tabular-nums">{facility.verifiedAvailableBeds}</strong>
+            </div>
             <button
               type="button"
-              onClick={handleTogglePause}
+              onClick={() => setPendingConfirm({ type: 'pause' })}
               disabled={busy}
-              className={`px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 ${
+              className={`px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 min-h-[44px] ${
                 facility.acceptingRequests
                   ? 'bg-rose-950/70 border border-rose-700 text-rose-200 hover:bg-rose-900/60'
-                  : 'bg-emerald-950/70 border border-emerald-700 text-emerald-200 hover:bg-emerald-900/60'
+                  : 'bg-teal-950/70 border border-teal-700 text-teal-200 hover:bg-teal-900/60'
               }`}
             >
               {facility.acceptingRequests ? (
                 <>
-                  <PauseCircle className="w-4 h-4" />
+                  <PauseCircle className="w-4 h-4" aria-hidden="true" />
                   {t(lang, 'pauseIntake')}
                 </>
               ) : (
                 <>
-                  <PlayCircle className="w-4 h-4" />
+                  <PlayCircle className="w-4 h-4" aria-hidden="true" />
                   {t(lang, 'resumeIntake')}
                 </>
               )}
@@ -202,27 +216,18 @@ export const OperatorConsole: React.FC<Props> = ({
         )}
       </div>
 
-      {error && (
-        <div role="alert" className="p-4 rounded-xl bg-rose-950/70 border border-rose-700 text-rose-200 text-sm flex items-center gap-2">
-          <ShieldAlert className="w-5 h-5 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-      {statusMsg && (
-        <div className="p-4 rounded-xl bg-emerald-950/60 border border-emerald-700 text-emerald-200 text-sm">
-          {statusMsg}
-        </div>
-      )}
+      {error && <AlertBanner variant="error" message={error} dark />}
+      {statusMsg && <AlertBanner variant="success" message={statusMsg} dark />}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Incoming Pending Requests */}
-        <div className="lg:col-span-2 rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-4">
+        {/* Operational Inbox */}
+        <div className="lg:col-span-2 rounded-2xl bg-[#161B22] border border-[#2A313C] p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-slate-100">{t(lang, 'incomingRequests')}</h2>
+            <h2 className="text-lg font-semibold text-[#F4F1EA]">{t(lang, 'incomingRequests')}</h2>
             <button
               type="button"
               onClick={loadAttempts}
-              className="p-2 rounded-lg bg-slate-950 border border-slate-800 hover:bg-slate-800"
+              className="p-2.5 rounded-xl bg-[#0D1117] border border-[#2A313C] hover:bg-slate-800 min-h-[44px] min-w-[44px] flex items-center justify-center"
               aria-label="Refresh attempts"
             >
               <RefreshCw className="w-4 h-4 text-slate-300" />
@@ -230,7 +235,12 @@ export const OperatorConsole: React.FC<Props> = ({
           </div>
 
           {pendingAttempts.length === 0 ? (
-            <p className="text-slate-400 text-base py-6 text-center">{t(lang, 'noPending')}</p>
+            <div className="rounded-xl bg-[#0D1117] border border-[#2A313C] p-8 text-center space-y-1">
+              <p className="text-slate-300 text-base font-medium">{t(lang, 'noPending')}</p>
+              <p className="text-sm text-slate-400">
+                New Cedar-eligible referrals dispatched to this facility will appear here with a live expiry countdown.
+              </p>
+            </div>
           ) : (
             <div className="space-y-4">
               {pendingAttempts.map((att) => {
@@ -238,15 +248,15 @@ export const OperatorConsole: React.FC<Props> = ({
                 return (
                   <div
                     key={att.attemptId}
-                    className="rounded-xl bg-slate-950 border border-amber-800/60 p-5 space-y-4"
+                    className="rounded-xl bg-[#0D1117] border border-amber-700/70 p-5 space-y-4"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-4">
                       <div>
                         <p className="text-sm font-mono text-slate-400">{att.referralId}</p>
-                        <p className="text-lg font-semibold text-slate-100">
+                        <p className="text-lg font-semibold text-[#F4F1EA]">
                           {att.headcount} bed(s) · Max ₹{att.budgetCapInr}
                         </p>
-                        <p className="text-sm text-slate-400">
+                        <p className="text-sm text-slate-300">
                           {[
                             att.hasWomenOrChildren && 'Women/Children',
                             att.soloMale && 'Solo Male',
@@ -257,17 +267,17 @@ export const OperatorConsole: React.FC<Props> = ({
                             .join(' · ')}
                         </p>
                       </div>
-                      <span className="text-2xl font-mono font-bold text-amber-400">{sec}s</span>
+                      <span className="text-3xl font-mono font-bold text-amber-400 tabular-nums">{sec}s</span>
                     </div>
 
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => handleAccept(att)}
-                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-2"
+                        onClick={() => setPendingConfirm({ type: 'accept', attempt: att })}
+                        className="px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-600 text-white font-semibold flex items-center gap-2 min-h-[44px]"
                       >
-                        <CheckCircle2 className="w-4 h-4" />
+                        <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                         {t(lang, 'accept')}
                       </button>
                       {(['FULL', 'ELIGIBILITY_MISMATCH', 'MAINTENANCE'] as RejectReason[]).map((reason) => (
@@ -276,9 +286,9 @@ export const OperatorConsole: React.FC<Props> = ({
                           type="button"
                           disabled={busy}
                           onClick={() => handleReject(att, reason)}
-                          className="px-3 py-2.5 rounded-xl bg-rose-950/70 border border-rose-800 hover:bg-rose-900/70 text-rose-200 text-sm font-medium flex items-center gap-1.5"
+                          className="px-3.5 py-2.5 rounded-xl bg-rose-950/70 border border-rose-800 hover:bg-rose-900/70 text-rose-200 text-sm font-medium flex items-center gap-1.5 min-h-[44px]"
                         >
-                          <XCircle className="w-4 h-4" />
+                          <XCircle className="w-4 h-4" aria-hidden="true" />
                           {reason}
                         </button>
                       ))}
@@ -292,8 +302,8 @@ export const OperatorConsole: React.FC<Props> = ({
 
         {/* Capacity Verification + Arrival Check-In */}
         <div className="space-y-6">
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-4">
-            <h3 className="text-base font-semibold text-slate-100">{t(lang, 'verifyCapacity')}</h3>
+          <div className="rounded-2xl bg-[#161B22] border border-[#2A313C] p-6 space-y-4">
+            <h3 className="text-base font-semibold text-[#F4F1EA]">{t(lang, 'verifyCapacity')}</h3>
             <div className="flex items-center gap-3">
               <input
                 type="number"
@@ -302,41 +312,41 @@ export const OperatorConsole: React.FC<Props> = ({
                 value={bedsInput}
                 onChange={(e) => setBedsInput(Number(e.target.value))}
                 aria-label="Available beds count"
-                className="w-28 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-base font-mono"
+                className="w-28 bg-[#0D1117] border border-[#2A313C] rounded-xl px-3 py-2.5 text-base font-mono text-[#F4F1EA] min-h-[44px]"
               />
               <button
                 type="button"
                 disabled={busy}
                 onClick={handleVerifyCapacity}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0D1117] font-semibold text-sm min-h-[44px]"
               >
                 {t(lang, 'verifyCapacity')}
               </button>
             </div>
           </div>
 
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-4">
-            <h3 className="text-base font-semibold text-slate-100">{t(lang, 'confirmArrival')}</h3>
+          <div className="rounded-2xl bg-[#161B22] border border-[#2A313C] p-6 space-y-4">
+            <h3 className="text-base font-semibold text-[#F4F1EA]">{t(lang, 'confirmArrival')}</h3>
             <input
               type="text"
               placeholder="Referral ID (e.g. ref-...)"
               value={arrivalRefId}
               onChange={(e) => setArrivalRefId(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono"
+              className="w-full bg-[#0D1117] border border-[#2A313C] rounded-xl px-3.5 py-2.5 text-sm font-mono text-[#F4F1EA] min-h-[44px]"
             />
             <input
               type="text"
               placeholder="Referral Code (e.g. SJN-XXXXX)"
               value={arrivalCode}
               onChange={(e) => setArrivalCode(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono uppercase"
+              className="w-full bg-[#0D1117] border border-[#2A313C] rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase text-[#F4F1EA] min-h-[44px]"
             />
-            <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
+            <label className="flex items-center gap-2.5 text-sm text-slate-300 cursor-pointer">
               <input
                 type="checkbox"
                 checked={docsVerified}
                 onChange={(e) => setDocsVerified(e.target.checked)}
-                className="w-4 h-4 accent-emerald-500"
+                className="w-4 h-4 accent-teal-500"
               />
               <span>{t(lang, 'docsVerified')}</span>
             </label>
@@ -345,15 +355,15 @@ export const OperatorConsole: React.FC<Props> = ({
                 type="button"
                 disabled={busy || !arrivalRefId || !arrivalCode}
                 onClick={() => handleArrival(false)}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-semibold text-sm"
+                className="flex-1 py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-600 disabled:opacity-40 text-white font-semibold text-sm min-h-[44px]"
               >
                 {t(lang, 'confirmArrival')}
               </button>
               <button
                 type="button"
                 disabled={busy || !arrivalRefId}
-                onClick={() => handleArrival(true)}
-                className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-sm"
+                onClick={() => setPendingConfirm({ type: 'noshow' })}
+                className="py-2.5 px-3 rounded-xl bg-[#0D1117] border border-[#2A313C] hover:bg-slate-800 disabled:opacity-40 text-slate-200 text-sm min-h-[44px]"
               >
                 {t(lang, 'markNoShow')}
               </button>
@@ -361,6 +371,39 @@ export const OperatorConsole: React.FC<Props> = ({
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={pendingConfirm !== null}
+        dark
+        title={
+          pendingConfirm?.type === 'accept'
+            ? `Reserve ${pendingConfirm.attempt.headcount} bed(s)?`
+            : pendingConfirm?.type === 'pause'
+            ? facility?.acceptingRequests
+              ? 'Pause facility intake?'
+              : 'Resume facility intake?'
+            : 'Mark referral as No-Show?'
+        }
+        description={
+          pendingConfirm?.type === 'accept'
+            ? 'This atomically decrements verified available beds and issues a confirmed QR referral pass.'
+            : pendingConfirm?.type === 'pause'
+            ? 'Changing intake status immediately updates Cedar admission eligibility for incoming referrals.'
+            : 'Marking No-Show releases the reserved beds back to the facility.'
+        }
+        confirmLabel="Confirm"
+        cancelLabel="Cancel"
+        tone={pendingConfirm?.type === 'noshow' ? 'danger' : 'primary'}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          const action = pendingConfirm;
+          setPendingConfirm(null);
+          if (!action) return;
+          if (action.type === 'accept') executeAccept(action.attempt);
+          else if (action.type === 'pause') executeTogglePause();
+          else handleArrival(true);
+        }}
+      />
     </div>
   );
 };
