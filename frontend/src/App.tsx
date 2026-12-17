@@ -94,6 +94,9 @@ export function App() {
     setTab(next);
     setDemoMenuOpen(false);
     setMobileMenuOpen(false);
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
   };
 
   const primaryTabs = [
@@ -109,20 +112,23 @@ export function App() {
       <div className="min-h-screen flex flex-col bg-[#F6F5F0] text-[#252725] relative">
         <FilmGrainOverlay />
 
-        {/* Compact Demo Notice */}
-        <div className="border-b border-[#DCE6E6] bg-white/80 px-4 py-1.5 text-center text-xs sm:text-sm font-medium text-[#57534E] flex items-center justify-center gap-2">
-          <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#B66B3D] opacity-60" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#B66B3D]" />
-          </span>
-          <span>{t(lang, 'simBanner')}</span>
+        {/* Clean Announcement Banner: single line on desktop, aligned dot on mobile */}
+        <div className="border-b border-[#DCE6E6] bg-white/85 px-4 py-1.5 text-xs sm:text-sm font-medium text-[#57534E]">
+          <div className="max-w-7xl mx-auto flex items-start sm:items-center justify-center gap-2 text-left sm:text-center">
+            <span
+              className="mt-1.5 sm:mt-0 inline-block h-2 w-2 rounded-full bg-[#B66B3D] shrink-0"
+              aria-hidden="true"
+            />
+            <span>{t(lang, 'simBanner')}</span>
+          </div>
         </div>
 
-        {/* Sticky Frosted-Glass Pill Navbar (Single Row on Desktop, Dedicated Drawer on Mobile) */}
+        {/* Sticky Header: Core Product Nav Pill + Detached Demo Tools Utility */}
         <header className="sticky top-2 z-30 px-3 sm:px-4 pt-2">
-          <div className="max-w-7xl mx-auto rounded-2xl md:rounded-full backdrop-blur-md bg-[#F6F5F0]/90 border border-[#DCE6E6] shadow-sm px-3 sm:px-5 py-2">
-            <div className="flex items-center justify-between gap-3">
-              {/* Left: Enlarged Brand Mark & Wordmark (shrink-0) */}
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            {/* Core Product Navigation Container */}
+            <div className="flex-1 rounded-2xl md:rounded-full backdrop-blur-md bg-[#F6F5F0]/90 border border-[#DCE6E6] shadow-sm px-3 sm:px-5 py-2 flex items-center justify-between gap-3">
+              {/* Left: Enlarged Brand Mark & Wordmark */}
               <button
                 type="button"
                 onClick={() => selectTab('overview')}
@@ -136,7 +142,7 @@ export function App() {
                 </span>
               </button>
 
-              {/* Center: Desktop Primary Navigation (never wraps) */}
+              {/* Center: Desktop Primary Navigation (Product Destinations Only) */}
               <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1 shrink-0">
                 {primaryTabs.map(({ id, label, icon: Icon }) => {
                   const active = tab === id;
@@ -164,126 +170,60 @@ export function App() {
                 })}
               </nav>
 
-              {/* Right: Prominent Language Toggle + Desktop Demo Tools + Mobile Menu Button */}
+              {/* Right inside product pill: Prominent Language Control + Mobile Menu Button */}
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
-                  className="px-3.5 py-2 rounded-full text-sm font-semibold flex items-center gap-2 bg-white border-2 border-[#23332F]/25 hover:border-[#23332F] text-[#23332F] min-h-[44px] whitespace-nowrap shadow-sm"
+                  className="px-3.5 py-2 rounded-full text-sm font-semibold flex items-center gap-2 bg-white border-2 border-[#23332F]/25 hover:border-[#23332F] text-[#23332F] min-h-[44px] whitespace-nowrap shadow-sm transition-colors"
                   aria-label="Switch language"
                 >
                   <Globe className="w-4 h-4 text-[#B66B3D] shrink-0" aria-hidden="true" />
                   <span>{lang === 'en' ? 'हिन्दी' : 'English'}</span>
                 </button>
 
-                {/* Desktop Demo Tools Dropdown */}
-                <div className="relative hidden md:block" ref={demoMenuRef}>
-                  <button
-                    type="button"
-                    aria-haspopup="menu"
-                    aria-expanded={demoMenuOpen}
-                    onClick={() => setDemoMenuOpen((o) => !o)}
-                    className={`px-3.5 py-2 rounded-full text-sm font-medium flex items-center gap-1.5 border min-h-[44px] whitespace-nowrap transition-colors ${
-                      isDemoTabActive
-                        ? 'bg-[#23332F] text-[#F6F5F0] border-[#23332F]'
-                        : 'bg-white border-[#DCE6E6] hover:border-[#71858A] text-[#252725]'
-                    }`}
-                  >
-                    <Wrench className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{t(lang, 'demoTools')}</span>
-                    <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  </button>
-
-                  {demoMenuOpen && (
-                    <div
-                      role="menu"
-                      aria-label={t(lang, 'demoTools')}
-                      className="absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-[#DCE6E6] shadow-editorial-hover p-1.5 space-y-1 z-40"
-                    >
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => selectTab('ops')}
-                        className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2.5 min-h-[44px] ${
-                          tab === 'ops' ? 'bg-[#DCE6E6]/60 text-[#23332F] font-semibold' : 'text-[#252725] hover:bg-[#F6F5F0]'
-                        }`}
-                      >
-                        <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>{t(lang, 'navOps')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => selectTab('inspector')}
-                        className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2.5 min-h-[44px] ${
-                          tab === 'inspector' ? 'bg-[#DCE6E6]/60 text-[#23332F] font-semibold' : 'text-[#252725] hover:bg-[#F6F5F0]'
-                        }`}
-                      >
-                        <Cpu className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>{t(lang, 'navInspector')}</span>
-                      </button>
-                      <div className="my-1 border-t border-[#DCE6E6]" />
-                      <button
-                        type="button"
-                        role="menuitem"
-                        disabled={resetting}
-                        onClick={() => {
-                          setDemoMenuOpen(false);
-                          setConfirmResetOpen(true);
-                        }}
-                        className="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2.5 text-[#9F1239] hover:bg-[#FFE4E6]/50 min-h-[44px]"
-                      >
-                        <RotateCcw className={`w-4 h-4 shrink-0 ${resetting ? 'animate-spin' : ''}`} aria-hidden="true" />
-                        <span>{t(lang, 'resetDemo')}</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Mobile Menu Button */}
                 <button
                   type="button"
                   aria-label={t(lang, 'menuLabel')}
                   aria-expanded={mobileMenuOpen}
                   onClick={() => setMobileMenuOpen((o) => !o)}
-                  className="md:hidden px-3 py-2 rounded-full bg-white border border-[#DCE6E6] text-[#23332F] min-h-[44px] min-w-[44px] flex items-center justify-center"
+                  className="md:hidden px-3 py-2 rounded-full bg-white border border-[#DCE6E6] text-[#23332F] min-h-[48px] min-w-[48px] flex items-center justify-center"
                 >
                   {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                 </button>
               </div>
             </div>
 
-            {/* Dedicated Mobile Navigation Drawer */}
-            {mobileMenuOpen && (
-              <nav
-                aria-label="Mobile navigation"
-                className="md:hidden mt-3 pt-3 border-t border-[#DCE6E6] space-y-2"
+            {/* Far-Right Detached Desktop Demo Tools Utility */}
+            <div className="relative hidden md:block shrink-0" ref={demoMenuRef}>
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={demoMenuOpen}
+                onClick={() => setDemoMenuOpen((o) => !o)}
+                className={`px-3.5 py-2.5 rounded-full text-xs font-mono font-medium flex items-center gap-1.5 border min-h-[44px] whitespace-nowrap transition-colors ${
+                  isDemoTabActive
+                    ? 'bg-[#23332F] text-[#F6F5F0] border-[#23332F]'
+                    : 'bg-white/90 border-[#DCE6E6] hover:border-[#71858A] text-[#57534E]'
+                }`}
               >
-                <div className="space-y-1">
-                  {primaryTabs.map(({ id, label, icon: Icon }) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => selectTab(id)}
-                      className={`w-full text-left px-4 py-3 rounded-xl text-base font-medium flex items-center gap-3 min-h-[48px] ${
-                        tab === id ? 'bg-[#23332F] text-[#F6F5F0]' : 'text-[#252725] hover:bg-white'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>{label}</span>
-                    </button>
-                  ))}
-                </div>
+                <Wrench className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{t(lang, 'demoTools')}</span>
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </button>
 
-                <div className="pt-2 border-t border-[#DCE6E6] space-y-1">
-                  <p className="px-4 text-xs font-mono uppercase tracking-wider text-[#71858A]">
-                    {t(lang, 'demoTools')}
-                  </p>
+              {demoMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label={t(lang, 'demoTools')}
+                  className="absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-[#DCE6E6] shadow-editorial-hover p-1.5 space-y-1 z-40"
+                >
                   <button
                     type="button"
+                    role="menuitem"
                     onClick={() => selectTab('ops')}
-                    className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium flex items-center gap-3 min-h-[48px] ${
-                      tab === 'ops' ? 'bg-[#DCE6E6] text-[#23332F] font-semibold' : 'text-[#57534E] hover:bg-white'
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2.5 min-h-[44px] ${
+                      tab === 'ops' ? 'bg-[#DCE6E6]/60 text-[#23332F] font-semibold' : 'text-[#252725] hover:bg-[#F6F5F0]'
                     }`}
                   >
                     <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -291,33 +231,98 @@ export function App() {
                   </button>
                   <button
                     type="button"
+                    role="menuitem"
                     onClick={() => selectTab('inspector')}
-                    className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium flex items-center gap-3 min-h-[48px] ${
-                      tab === 'inspector' ? 'bg-[#DCE6E6] text-[#23332F] font-semibold' : 'text-[#57534E] hover:bg-white'
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2.5 min-h-[44px] ${
+                      tab === 'inspector' ? 'bg-[#DCE6E6]/60 text-[#23332F] font-semibold' : 'text-[#252725] hover:bg-[#F6F5F0]'
                     }`}
                   >
                     <Cpu className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>{t(lang, 'navInspector')}</span>
                   </button>
+                  <div className="my-1 border-t border-[#DCE6E6]" />
                   <button
                     type="button"
+                    role="menuitem"
                     disabled={resetting}
                     onClick={() => {
-                      setMobileMenuOpen(false);
+                      setDemoMenuOpen(false);
                       setConfirmResetOpen(true);
                     }}
-                    className="w-full text-left px-4 py-3 rounded-xl text-sm font-medium flex items-center gap-3 text-[#9F1239] hover:bg-[#FFE4E6]/50 min-h-[48px]"
+                    className="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2.5 text-[#9F1239] hover:bg-[#FFE4E6]/50 min-h-[44px]"
                   >
                     <RotateCcw className={`w-4 h-4 shrink-0 ${resetting ? 'animate-spin' : ''}`} aria-hidden="true" />
                     <span>{t(lang, 'resetDemo')}</span>
                   </button>
                 </div>
-              </nav>
-            )}
+              )}
+            </div>
           </div>
+
+          {/* Dedicated Mobile Navigation Drawer (Primary Journey + Separated Demo Tools) */}
+          {mobileMenuOpen && (
+            <nav
+              aria-label="Mobile navigation"
+              className="md:hidden mt-2 rounded-2xl bg-white border border-[#DCE6E6] shadow-editorial-hover p-3 space-y-3"
+            >
+              <div className="space-y-1">
+                {primaryTabs.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => selectTab(id)}
+                    className={`w-full text-left px-4 py-3 rounded-xl text-base font-medium flex items-center gap-3 min-h-[48px] ${
+                      tab === id ? 'bg-[#23332F] text-[#F6F5F0]' : 'text-[#252725] hover:bg-[#F6F5F0]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="pt-3 border-t border-[#DCE6E6] space-y-1">
+                <p className="px-4 text-xs font-mono uppercase tracking-wider text-[#71858A]">
+                  {t(lang, 'demoTools')}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => selectTab('ops')}
+                  className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium flex items-center gap-3 min-h-[48px] ${
+                    tab === 'ops' ? 'bg-[#DCE6E6] text-[#23332F] font-semibold' : 'text-[#57534E] hover:bg-[#F6F5F0]'
+                  }`}
+                >
+                  <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t(lang, 'navOps')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectTab('inspector')}
+                  className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium flex items-center gap-3 min-h-[48px] ${
+                    tab === 'inspector' ? 'bg-[#DCE6E6] text-[#23332F] font-semibold' : 'text-[#57534E] hover:bg-[#F6F5F0]'
+                  }`}
+                >
+                  <Cpu className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t(lang, 'navInspector')}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={resetting}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setConfirmResetOpen(true);
+                  }}
+                  className="w-full text-left px-4 py-3 rounded-xl text-sm font-medium flex items-center gap-3 text-[#9F1239] hover:bg-[#FFE4E6]/50 min-h-[48px]"
+                >
+                  <RotateCcw className={`w-4 h-4 shrink-0 ${resetting ? 'animate-spin' : ''}`} aria-hidden="true" />
+                  <span>{t(lang, 'resetDemo')}</span>
+                </button>
+              </div>
+            </nav>
+          )}
         </header>
 
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:py-10">
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-4 sm:py-6">
           <motion.div
             key={`${tab}-${lang}`}
             initial={{ opacity: 0, y: 6 }}

@@ -260,12 +260,22 @@ describe('Sojourn Redesigned Product Workflow Suite', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders editorial Overview landing page and switches between English and Hindi', async () => {
-    const { fetchMock } = createMockBackend();
+  it('renders editorial Overview landing page, interactive coordination chips, and switches between English and Hindi', async () => {
+    const { fetchMock, calls } = createMockBackend();
     globalThis.fetch = fetchMock as typeof fetch;
 
     render(<App />);
     expect(screen.getByRole('heading', { name: 'A place to rest. A clearer way to find it.' })).toBeInTheDocument();
+    expect(screen.getByText('Example referral pass')).toBeInTheDocument();
+
+    // Interactive coordination chips update educational explanation without API calls
+    const beforeCalls = calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'PRE-CHECK' }));
+    expect(screen.getByText(/checks whether a facility's latest reported information fits your group's needs/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'EXHAUSTED' }));
+    expect(screen.getByText(/No attempted facility has confirmed this request/i)).toBeInTheDocument();
+    expect(calls.length).toBe(beforeCalls);
+
     fireEvent.click(screen.getByLabelText('Switch language'));
     expect(screen.getByRole('heading', { name: 'ठहरने की जगह। उसे पाने का एक स्पष्ट रास्ता।' })).toBeInTheDocument();
 
@@ -287,7 +297,7 @@ describe('Sojourn Redesigned Product Workflow Suite', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Waiting for facility confirmation...')).toBeInTheDocument();
-      expect(screen.getByText('SIMULATED_OPERATOR')).toBeInTheDocument();
+      expect(screen.getByText('Simulated facility')).toBeInTheDocument();
     });
 
     const postCall = calls.find((c) => c.url.endsWith('/referrals') && c.method === 'POST');

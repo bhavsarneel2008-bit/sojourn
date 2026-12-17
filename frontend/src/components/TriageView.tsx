@@ -163,11 +163,15 @@ export const TriageView: React.FC<Props> = ({
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
               <p className="text-xs font-mono text-[#57534E]">{activeReferral.referralId}</p>
-              <h2 className="font-serif text-3xl font-normal tracking-[-0.02em] text-[#111110] mt-1">
+              <h2 className="font-serif text-3xl font-normal tracking-[-0.02em] text-[#252725] mt-1">
                 {isConfirmedPass
                   ? t(lang, 'referralPass')
                   : activeReferral.status === 'EXHAUSTED'
                   ? t(lang, 'exhaustedTitle')
+                  : activeReferral.status === 'CANCELLED'
+                  ? t(lang, 'cancelledTitle')
+                  : activeReferral.status === 'NO_SHOW'
+                  ? t(lang, 'noShowTitle')
                   : t(lang, 'waitingOperator')}
               </h2>
             </div>
@@ -212,6 +216,12 @@ export const TriageView: React.FC<Props> = ({
 
           {activeReferral.status === 'EXHAUSTED' && (
             <AlertBanner variant="error" message={t(lang, 'exhaustedDesc')} />
+          )}
+          {activeReferral.status === 'CANCELLED' && (
+            <AlertBanner variant="info" message={t(lang, 'cancelledDesc')} />
+          )}
+          {activeReferral.status === 'NO_SHOW' && (
+            <AlertBanner variant="error" message={t(lang, 'noShowDesc')} />
           )}
 
           {pendingAttempt && (
@@ -265,8 +275,8 @@ export const TriageView: React.FC<Props> = ({
                     {fac && (
                       <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-[#57534E]">
                         <FreshnessBadge freshness={fac.freshnessStatus} />
-                        <span className="px-2 py-0.5 rounded bg-white border border-[#E5E0D8] font-mono">
-                          {fac.operationalMode}
+                        <span className="px-2 py-0.5 rounded bg-white border border-[#DCE6E6]">
+                          {fac.operationalMode === 'SIMULATED_OPERATOR' ? 'Simulated facility' : 'Public listing'}
                         </span>
                         <span className="px-2 py-0.5 rounded bg-white border border-[#E5E0D8]">
                           {fac.rules.maxChargeInr === 0 ? 'Free (₹0)' : `Up to ₹${fac.rules.maxChargeInr}`}
