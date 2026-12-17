@@ -6,8 +6,8 @@
   html {
     font-size: 16px;
     scroll-behavior: smooth;
-    background-color: #F7F5F0;
-    color: #111110;
+    background-color: #F6F5F0;
+    color: #252725;
   }
   body {
     @apply font-sans leading-relaxed overflow-x-hidden;
@@ -16,7 +16,7 @@
   a:focus-visible,
   input:focus-visible,
   select:focus-visible {
-    @apply outline-none ring-2 ring-[#B45309] ring-offset-2 ring-offset-[#F7F5F0];
+    @apply outline-none ring-2 ring-[#23332F] ring-offset-2 ring-offset-[#F6F5F0];
   }
 }
 

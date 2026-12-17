@@ -336,13 +336,13 @@ export const TriageView: React.FC<Props> = ({
       {/* Left Pane: Calm Guided Triage + Lookup */}
       <div className="lg:col-span-6 space-y-5">
         <div className="space-y-2">
-          <h2 className="font-serif text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#111110]">
+          <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#252725]">
             {t(lang, 'triageHeroTitle')}
           </h2>
           <p className="text-base text-[#57534E]">{t(lang, 'triageHeroSub')}</p>
         </div>
 
-        <div className="rounded-xl bg-[#CCFBF1]/50 border border-[#0F766E]/30 p-4 flex items-start gap-3 text-sm text-[#0F766E]">
+        <div className="rounded-xl bg-[#DCE6E6]/45 border border-[#DCE6E6] p-4 flex items-start gap-3 text-sm text-[#23332F]">
           <ShieldCheck className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{t(lang, 'aadhaarNote')}</span>
         </div>
@@ -351,8 +351,8 @@ export const TriageView: React.FC<Props> = ({
           {[1, 2, 3].map((s) => (
             <div
               key={s}
-              className={`h-1.5 flex-1 rounded-full transition-colors ${
-                s <= step ? 'bg-[#B45309]' : 'bg-[#E5E0D8]'
+              className={`h-2 flex-1 rounded-full transition-colors ${
+                s <= step ? 'bg-[#23332F]' : 'bg-[#DCE6E6]'
               }`}
             />
           ))}
@@ -653,13 +653,13 @@ export const TriageView: React.FC<Props> = ({
 
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span
-                    className={`px-2 py-0.5 rounded-full font-mono font-medium border ${
+                    className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${
                       isSimVerified
                         ? 'bg-[#CCFBF1]/60 text-[#0F766E] border-[#0F766E]/30'
-                        : 'bg-[#F7F5F0] text-[#57534E] border-[#E5E0D8]'
+                        : 'bg-[#F6F5F0] text-[#57534E] border-[#DCE6E6]'
                     }`}
                   >
-                    {isSimVerified ? 'Operator-Confirmed (Simulated)' : 'Public Historical Listing'}
+                    {isSimVerified ? 'Confirmed by facility (Simulated)' : 'Public Historical Listing'}
                   </span>
                   <span className="px-2 py-0.5 rounded bg-[#F7F5F0] border border-[#E5E0D8] font-mono tabular-nums text-[#111110]">
                     {isSimVerified

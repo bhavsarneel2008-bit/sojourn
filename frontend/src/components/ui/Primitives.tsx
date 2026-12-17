@@ -7,7 +7,7 @@ export const SOJOURN_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
 export const FilmGrainOverlay: React.FC = () => (
   <svg
     aria-hidden="true"
-    className="pointer-events-none fixed inset-0 z-50 h-full w-full opacity-[0.025]"
+    className="hidden sm:block pointer-events-none fixed inset-0 z-50 h-full w-full opacity-[0.02]"
   >
     <filter id="sojourn-grain">
       <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch" />
@@ -123,7 +123,7 @@ export const ConfirmDialog: React.FC<{
     >
       <div
         className={`max-w-md w-full rounded-2xl border p-6 space-y-4 shadow-editorial-hover ${
-          dark ? 'bg-[#141413] border-[#262624] text-[#F7F5F0]' : 'bg-white border-[#E5E0D8] text-[#111110]'
+          dark ? 'bg-[#141413] border-[#262624] text-[#F6F5F0]' : 'bg-white border-[#DCE6E6] text-[#252725]'
         }`}
       >
         <h3 id="confirm-dialog-title" className="text-lg font-semibold">
@@ -134,10 +134,10 @@ export const ConfirmDialog: React.FC<{
           <button
             type="button"
             onClick={onCancel}
-            className={`px-4 py-2.5 rounded-xl text-sm font-medium border min-h-[44px] ${
+            className={`px-4 py-2.5 rounded-xl text-sm font-medium border min-h-[48px] ${
               dark
                 ? 'border-[#262624] bg-[#1C1C1A] text-stone-200 hover:bg-stone-800'
-                : 'border-[#E5E0D8] bg-[#F7F5F0] text-[#111110] hover:bg-[#EFECE6]'
+                : 'border-[#DCE6E6] bg-[#F6F5F0] text-[#252725] hover:bg-[#DCE6E6]/50'
             }`}
           >
             {cancelLabel}
@@ -145,10 +145,10 @@ export const ConfirmDialog: React.FC<{
           <button
             type="button"
             onClick={onConfirm}
-            className={`px-4 py-2.5 rounded-xl text-sm font-semibold min-h-[44px] ${
+            className={`px-4 py-2.5 rounded-xl text-sm font-semibold min-h-[48px] ${
               tone === 'danger'
                 ? 'bg-[#9F1239] hover:bg-rose-900 text-white'
-                : 'bg-[#0F766E] hover:bg-teal-800 text-white'
+                : 'bg-[#23332F] hover:bg-[#1a2623] text-[#F6F5F0]'
             }`}
           >
             {confirmLabel}

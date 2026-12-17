@@ -286,7 +286,7 @@ describe('Sojourn Redesigned Product Workflow Suite', () => {
     fireEvent.click(screen.getByText('Request Confirmed Placement'));
 
     await waitFor(() => {
-      expect(screen.getByText('Waiting for facility operator response...')).toBeInTheDocument();
+      expect(screen.getByText('Waiting for facility confirmation...')).toBeInTheDocument();
       expect(screen.getByText('SIMULATED_OPERATOR')).toBeInTheDocument();
     });
 
@@ -296,9 +296,9 @@ describe('Sojourn Redesigned Product Workflow Suite', () => {
 
     fireEvent.click(screen.getByText('Operator Console'));
     await waitFor(() => {
-      expect(screen.getByText('Accept & Reserve')).toBeInTheDocument();
+      expect(screen.getByText('Accept & Lock Bed')).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByText('Accept & Reserve'));
+    fireEvent.click(screen.getByText('Accept & Lock Bed'));
     // Confirm consequential action in modal
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
@@ -385,20 +385,39 @@ describe('Sojourn Redesigned Product Workflow Suite', () => {
     fireEvent.click(screen.getByText('Continue'));
     fireEvent.click(screen.getByText('Request Confirmed Placement'));
     await waitFor(() => {
-      expect(screen.getByText('Waiting for facility operator response...')).toBeInTheDocument();
+      expect(screen.getByText('Waiting for facility confirmation...')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText('Operations'));
+    // Open Demo Tools dropdown -> Operations
+    const demoBtn = screen.getByRole('button', { name: /Demo Tools/i });
+    fireEvent.click(demoBtn);
+    expect(demoBtn).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Operations' }));
     await waitFor(() => {
       expect(screen.getByText('Operations & Unmet-Demand Dashboard')).toBeInTheDocument();
       expect(screen.getByText('Total Requests (Simulated)')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText('Local Stack Viewer'));
+    // Open Demo Tools dropdown -> Local Stack Viewer
+    fireEvent.click(screen.getByRole('button', { name: /Demo Tools/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Local Stack Viewer' }));
     await waitFor(() => {
       expect(screen.getByText('Local Stack & Cedar Execution Viewer')).toBeInTheDocument();
       expect(screen.getByText('LOCAL EXECUTION TRACE (NOT AWS INSPECTOR SERVICE)')).toBeInTheDocument();
       expect(screen.getByText(/facility-admission-baseline/)).toBeInTheDocument();
+    });
+
+    // Escape closes Demo Tools dropdown and Reset Demo opens confirmation dialog
+    fireEvent.click(screen.getByRole('button', { name: /Demo Tools/i }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: /Demo Tools/i })).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: /Demo Tools/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Reset Demo' }));
+    expect(screen.getByText('Reset demonstration data?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Demo' }));
+    await waitFor(() => {
+      expect(screen.queryByText('Reset demonstration data?')).not.toBeInTheDocument();
     });
   });
 

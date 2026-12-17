@@ -62,11 +62,11 @@ export const OverviewView: React.FC<Props> = ({
           transition={{ duration: 0.45, ease: SOJOURN_EASE }}
           className="lg:col-span-7 space-y-6 pt-2"
         >
-          <p className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-[#B45309] bg-[#FEF3C7]/60 border border-[#B45309]/25 px-3 py-1 rounded-full">
+          <p className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-[#B66B3D] bg-[#DCE6E6]/45 border border-[#DCE6E6] px-3.5 py-1 rounded-full">
             <span>{t(lang, 'heroEyebrow')}</span>
           </p>
 
-          <h1 className="font-serif text-4xl sm:text-6xl font-normal tracking-[-0.03em] text-[#111110] leading-[1.06]">
+          <h1 className="font-serif text-4xl sm:text-6xl font-normal tracking-[-0.03em] text-[#252725] leading-[1.06]">
             {t(lang, 'heroTitle')}
           </h1>
 
@@ -78,7 +78,7 @@ export const OverviewView: React.FC<Props> = ({
             <button
               type="button"
               onClick={onStartTriage}
-              className="group px-6 py-3.5 rounded-full bg-[#111110] hover:bg-stone-800 text-[#F7F5F0] font-medium text-base inline-flex items-center gap-2.5 min-h-[52px] shadow-editorial transition-colors"
+              className="group px-6 py-3.5 rounded-full bg-[#23332F] hover:bg-[#1a2623] text-[#F6F5F0] font-medium text-base inline-flex items-center gap-2.5 min-h-[52px] shadow-editorial transition-colors"
             >
               <span>{t(lang, 'heroCtaPrimary')}</span>
               <ArrowRight
@@ -89,9 +89,9 @@ export const OverviewView: React.FC<Props> = ({
             <button
               type="button"
               onClick={onOpenOperator}
-              className="px-6 py-3.5 rounded-full bg-white border border-[#E5E0D8] hover:border-stone-400 hover:shadow-editorial text-[#111110] font-medium text-base inline-flex items-center gap-2 min-h-[52px] transition-all"
+              className="px-6 py-3.5 rounded-full bg-white border border-[#DCE6E6] hover:border-[#71858A] hover:shadow-editorial text-[#252725] font-medium text-base inline-flex items-center gap-2 min-h-[52px] transition-all"
             >
-              <Building2 className="w-4 h-4 text-[#57534E]" aria-hidden="true" />
+              <Building2 className="w-4 h-4 text-[#71858A]" aria-hidden="true" />
               <span>{t(lang, 'heroCtaSecondary')}</span>
             </button>
           </div>
@@ -119,15 +119,15 @@ export const OverviewView: React.FC<Props> = ({
             </div>
 
             {/* Distinct Pre-Referral Gate */}
-            <div className="rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] p-3.5 flex items-center justify-between gap-3">
+            <div className="rounded-xl bg-[#DCE6E6]/45 border border-[#DCE6E6] p-3.5 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-[#0F766E] shrink-0" aria-hidden="true" />
-                <span className="text-sm font-medium text-[#111110]">
-                  Pre-referral gate: Cedar policy &amp; freshness
+                <ShieldCheck className="w-4 h-4 text-[#23332F] shrink-0" aria-hidden="true" />
+                <span className="text-sm font-medium text-[#252725]">
+                  Pre-referral check: Eligibility &amp; availability info
                 </span>
               </div>
-              <span className="text-xs font-mono text-[#57534E] bg-white border border-[#E5E0D8] px-2 py-0.5 rounded">
-                IN-PROCESS
+              <span className="text-xs font-mono text-[#23332F] bg-white border border-[#DCE6E6] px-2 py-0.5 rounded">
+                PRE-CHECK
               </span>
             </div>
 
@@ -266,47 +266,51 @@ export const OverviewView: React.FC<Props> = ({
           </div>
 
           {/* Card 2 */}
-          <div className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-4 shadow-editorial hover:shadow-editorial-hover transition-shadow">
+          <div className="rounded-2xl bg-white border border-[#DCE6E6] p-6 space-y-4 shadow-editorial hover:shadow-editorial-hover transition-shadow">
             <div className="flex items-center justify-between">
-              <div className="w-9 h-9 rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] flex items-center justify-center">
-                <ShieldCheck className="w-4 h-4 text-[#0F766E]" aria-hidden="true" />
+              <div className="w-9 h-9 rounded-xl bg-[#F6F5F0] border border-[#DCE6E6] flex items-center justify-center">
+                <ShieldCheck className="w-4 h-4 text-[#23332F]" aria-hidden="true" />
               </div>
               <div className="flex gap-1.5 font-mono text-xs">
-                <span className="px-2 py-0.5 rounded-full bg-[#F7F5F0] border border-[#E5E0D8] text-[#111110]">Cedar Gate</span>
-                <span className="px-2 py-0.5 rounded-full bg-[#FFE4E6]/60 text-[#9F1239]">Stale Filtered</span>
+                <span className="px-2 py-0.5 rounded-full bg-[#DCE6E6]/60 text-[#23332F]">Eligibility Check</span>
+                <span className="px-2 py-0.5 rounded-full bg-[#FFE4E6]/60 text-[#9F1239]">Outdated Filtered</span>
               </div>
             </div>
-            <h3 className="text-lg font-semibold text-[#111110]">{t(lang, 'mech2Title')}</h3>
+            <h3 className="text-lg font-semibold text-[#252725]">{t(lang, 'mech2Title')}</h3>
             <p className="text-sm text-[#57534E] leading-relaxed">{t(lang, 'mech2Desc')}</p>
           </div>
 
           {/* Card 3 */}
-          <div className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-4 shadow-editorial hover:shadow-editorial-hover transition-shadow">
+          <div className="rounded-2xl bg-white border border-[#DCE6E6] p-6 space-y-4 shadow-editorial hover:shadow-editorial-hover transition-shadow">
             <div className="flex items-center justify-between">
-              <div className="w-9 h-9 rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] flex items-center justify-center">
-                <Clock className="w-4 h-4 text-[#B45309]" aria-hidden="true" />
+              <div className="w-9 h-9 rounded-xl bg-[#F6F5F0] border border-[#DCE6E6] flex items-center justify-center">
+                <Clock className="w-4 h-4 text-[#B66B3D]" aria-hidden="true" />
               </div>
               <div className="flex items-center gap-1.5 font-mono text-xs text-[#B45309] bg-[#FEF3C7]/60 px-2.5 py-0.5 rounded-full">
                 <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                <span>Auto-Reroute on Expiry</span>
+                <span>Tries Next Option on Timeout</span>
               </div>
             </div>
-            <h3 className="text-lg font-semibold text-[#111110]">{t(lang, 'mech3Title')}</h3>
+            <h3 className="text-lg font-semibold text-[#252725]">{t(lang, 'mech3Title')}</h3>
             <p className="text-sm text-[#57534E] leading-relaxed">{t(lang, 'mech3Desc')}</p>
           </div>
 
-          {/* Card 4 */}
-          <div className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-4 shadow-editorial hover:shadow-editorial-hover transition-all hover:-translate-y-0.5">
-            <div className="flex items-center justify-between">
-              <div className="w-9 h-9 rounded-xl bg-[#F7F5F0] border border-[#E5E0D8] flex items-center justify-center">
+          {/* Card 4: Illustrative Pass Preview (Unmistakably Illustrative, No Fake QR) */}
+          <div className="rounded-2xl bg-white border border-[#DCE6E6] p-6 space-y-4 shadow-editorial hover:shadow-editorial-hover transition-all">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="w-9 h-9 rounded-xl bg-[#F6F5F0] border border-[#DCE6E6] flex items-center justify-center">
                 <TicketCheck className="w-4 h-4 text-[#0F766E]" aria-hidden="true" />
               </div>
-              <span className="font-mono text-xs px-2.5 py-0.5 rounded-full bg-[#CCFBF1]/60 text-[#0F766E]">
-                Issued Only After Acceptance
+              <span className="font-mono text-xs px-2.5 py-0.5 rounded-full bg-[#DCE6E6]/60 text-[#23332F]">
+                Example referral pass — not a real booking
               </span>
             </div>
-            <h3 className="text-lg font-semibold text-[#111110]">{t(lang, 'mech4Title')}</h3>
+            <h3 className="text-lg font-semibold text-[#252725]">{t(lang, 'mech4Title')}</h3>
             <p className="text-sm text-[#57534E] leading-relaxed">{t(lang, 'mech4Desc')}</p>
+            <div className="rounded-xl bg-[#F6F5F0] border border-dashed border-[#71858A]/60 p-3 flex items-center justify-between text-xs font-mono text-[#57534E]">
+              <span>PASS CODE: SJN-XXXXX</span>
+              <span>ISSUED AFTER ACCEPTANCE</span>
+            </div>
           </div>
         </div>
       </motion.section>
