@@ -143,7 +143,7 @@ export const OperatorConsole: React.FC<Props> = ({
       const res = noShow
         ? await api.markNoShow(arrivalRefId, op.operatorId)
         : await api.confirmArrival(arrivalRefId, op.operatorId, arrivalCode, docsVerified);
-      setStatusMsg(`Referral ${res.referral.referralCode} -> ${res.referral.status}`);
+      setStatusMsg(`Referral ${res.referral.referralCode || res.referral.referralId} -> ${res.referral.status}`);
       onReferralUpdate(res.referral, attempts);
       await onRefreshFacilities();
     } catch (err) {

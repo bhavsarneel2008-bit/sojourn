@@ -1,3 +1,7 @@
+# EXPERIMENTAL / NON-DEPLOYMENT-READY REFERENCE TEMPLATE
+# Local demonstration only: points to an unverified dynamodb-local endpoint,
+# lacks explicit DynamoDB IAM policies, and does not wire an EventBridge
+# schedule for sweep_handler. Do not deploy without production hardening.
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >

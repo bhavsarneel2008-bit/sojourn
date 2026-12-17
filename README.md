@@ -78,7 +78,8 @@ Open `http://127.0.0.1:5173`. Optional port overrides: `SOJOURN_BACKEND_PORT` an
 ---
 
 ## Privacy & Known Limitations
-- **Minimal Data Collection:** Sojourn does not request names, contact details, government identification numbers, or medical records. It collects only the minimum accommodation requirements needed for the referral workflow, recursively rejects explicit forbidden fields (`aadhaar`, `abha`, `uid`, `uhid`, `diagnosis`, `phone`, `mobile`, `email`, and related keys in `FORBIDDEN_PII_FIELDS`), redacts `referralCode` prior to `CONFIRMED`/`ADMITTED`, and strips internal session/group fields from `POST /referrals` and `GET /referrals/{id}`.
+- **Minimal Data Collection & Response Minimisation:** Sojourn does not request names, contact details, government identification numbers, or medical records. It collects only the minimum accommodation requirements needed for the referral workflow, recursively rejects explicit forbidden fields (`aadhaar`, `abha`, `uid`, `uhid`, `diagnosis`, `phone`, `mobile`, `email`, and related keys in `FORBIDDEN_PII_FIELDS`), redacts `referralCode` prior to `CONFIRMED`/`ADMITTED`, and strips internal session/group/operator fields from attendant and mutation responses.
+- **Strict Local-Only Demo Boundary:** Simulated operator, diagnostic (`/ops/*`), referral listing (`GET /referrals`), `/tick`, and `/cancel` routes enforce a fail-closed loopback IP guard (`ipaddress` validation on `requestContext.identity.sourceIp`, ignoring untrusted forwarding headers), and the local server binds exclusively to `127.0.0.1`.
 - **Known Local-Demo Limitations:**
   - **Tested Local Persistence:** In-process Moto (`mock_aws`) state does not survive backend process restarts. `DYNAMODB_ENDPOINT_URL` (DynamoDB Local) and real AWS DynamoDB deployment/concurrency are **unverified** locally.
   - **Simulated Identity & Lookup:** Operator identity (`X-Operator-Id`) is simulated (`SIMULATED_OPERATORS`) and `GET /referrals/{id}` is unauthenticated.
@@ -90,6 +91,7 @@ Open `http://127.0.0.1:5173`. Optional port overrides: `SOJOURN_BACKEND_PORT` an
 - [`DATA_SOURCES.md`](DATA_SOURCES.md) — Seed facility provenance (AIIMS Jan 10, 2024 memo & DUSIB directory).
 - [`docs/FACILITY_DATA_INTEGRITY_AUDIT.md`](docs/FACILITY_DATA_INTEGRITY_AUDIT.md) — Milestone 1 data provenance & label audit.
 - [`docs/END_TO_END_RELIABILITY_AUDIT.md`](docs/END_TO_END_RELIABILITY_AUDIT.md) — Milestone 2/2A state-machine, concurrency, and security audit.
+- [`docs/API_PRIVACY_AND_LOCAL_SECURITY_AUDIT.md`](docs/API_PRIVACY_AND_LOCAL_SECURITY_AUDIT.md) — Milestone 3C/3C.2 API response minimisation and strict loopback guard audit.
 - [`docs/WINTER_HACKS_SUBMISSION_READINESS.md`](docs/WINTER_HACKS_SUBMISSION_READINESS.md) — Eligibility, Cedar proof, and submission checklist.
 
 ## Licences & Attribution

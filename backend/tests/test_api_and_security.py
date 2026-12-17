@@ -18,11 +18,11 @@ def test_api_facilities_and_ops_endpoints(service) -> None:
     body = json.loads(res["body"])
     assert len(body["facilities"]) == 11
 
-    metrics_res = ops_handler({"httpMethod": "GET", "path": "/ops/metrics"})
+    metrics_res = ops_handler({"httpMethod": "GET", "path": "/ops/metrics", "requestContext": {"identity": {"sourceIp": "127.0.0.1"}}})
     assert metrics_res["statusCode"] == 200
     assert json.loads(metrics_res["body"])["simulated"] is True
 
-    insp_res = ops_handler({"httpMethod": "GET", "path": "/ops/inspector"})
+    insp_res = ops_handler({"httpMethod": "GET", "path": "/ops/inspector", "requestContext": {"identity": {"sourceIp": "127.0.0.1"}}})
     assert insp_res["statusCode"] == 200
     assert "cedarpy" in json.loads(insp_res["body"])["cedarEngine"]
 
@@ -115,6 +115,7 @@ def test_api_referral_lookup_redacts_sensitive_and_unconfirmed_fields(service) -
         "path": f"/attempts/{att['attemptId']}/accept",
         "pathParameters": {"attemptId": att["attemptId"]},
         "headers": {"X-Operator-Id": op_map[att["facilityId"]]},
+        "requestContext": {"identity": {"sourceIp": "127.0.0.1"}},
     })
     assert acc_res["statusCode"] == 200
 

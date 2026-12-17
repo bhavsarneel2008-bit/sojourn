@@ -131,7 +131,7 @@ def test_automatic_background_expiry_worker_cascades_without_tick(monkeypatch) -
     import backend.local_server as ls
 
     ls.init_local_runtime()
-    with TestClient(ls.app) as client:
+    with TestClient(ls.app, client=("127.0.0.1", 50000)) as client:
         # Ensure single worker task started
         assert ls.app.state.expiry_task is not None
         assert not ls.app.state.expiry_task.done()
