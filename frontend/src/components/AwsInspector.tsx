@@ -35,7 +35,7 @@ export const AwsInspector: React.FC<Props> = ({ lang }) => {
           <Cpu className="w-6 h-6 text-amber-400" />
           <h2 className="text-xl font-semibold text-slate-100">{t(lang, 'inspectorTitle')}</h2>
           <span className="px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-slate-300 text-xs font-mono">
-            LOCAL AWS EXECUTION
+            LOCAL EXECUTION TRACE (NOT AWS INSPECTOR SERVICE)
           </span>
         </div>
         <button

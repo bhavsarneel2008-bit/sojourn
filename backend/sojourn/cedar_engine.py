@@ -12,16 +12,19 @@ from typing import Any, Optional
 from sojourn.domain import CedarEvaluationTrace, Facility, CreateReferralRequest
 
 try:
-    from cedarpy import is_authorized, Decision
+    from cedarpy import is_authorized, Decision, Schema, validate_policies
     CEDARPY_AVAILABLE = True
 except Exception as exc:  # pragma: no cover
     is_authorized = None
     Decision = None
+    Schema = None
+    validate_policies = None
     CEDARPY_AVAILABLE = False
     _IMPORT_ERROR = str(exc)
 
 
 DEFAULT_POLICIES_PATH = Path(__file__).resolve().parents[2] / "cedar" / "policies.cedar"
+DEFAULT_SCHEMA_PATH = Path(__file__).resolve().parents[2] / "cedar" / "schema.cedarschema"
 
 # Simulated demo operator registry (explicitly non-production simulation identities)
 SIMULATED_OPERATORS: dict[str, dict[str, Any]] = {
@@ -39,12 +42,30 @@ SIMULATED_OPERATORS: dict[str, dict[str, Any]] = {
 class CedarPolicyEngine:
     """Evaluates Sojourn admission and operator authorization via Cedar."""
 
-    def __init__(self, policies_path: Optional[Path] = None, force_unavailable: bool = False) -> None:
+    def __init__(
+        self,
+        policies_path: Optional[Path] = None,
+        schema_path: Optional[Path] = None,
+        force_unavailable: bool = False,
+    ) -> None:
         self.policies_path = policies_path or DEFAULT_POLICIES_PATH
+        self.schema_path = schema_path or DEFAULT_SCHEMA_PATH
         self.force_unavailable = force_unavailable
         self._policies_text: Optional[str] = None
+        self.schema_validation_errors: list[str] = []
         if not force_unavailable and self.policies_path.exists():
-            self._policies_text = self.policies_path.read_text(encoding="utf-8")
+            text = self.policies_path.read_text(encoding="utf-8")
+            if CEDARPY_AVAILABLE and self.schema_path.exists() and Schema is not None and validate_policies is not None:
+                try:
+                    schema = Schema.from_str(self.schema_path.read_text(encoding="utf-8"))
+                    val_res = validate_policies(text, schema)
+                    if not val_res.validation_passed:
+                        self.schema_validation_errors = [str(e) for e in getattr(val_res, "errors", [])]
+                        return
+                except Exception as exc:
+                    self.schema_validation_errors = [f"Schema validation error: {exc}"]
+                    return
+            self._policies_text = text
 
     def _facility_entity(self, facility: Facility, freshness_status: str) -> dict[str, Any]:
         return {

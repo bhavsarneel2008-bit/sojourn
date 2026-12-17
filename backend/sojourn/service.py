@@ -263,6 +263,21 @@ class SojournService:
             "attempts": self.repo.list_attempts_for_referral(referral_id),
         }
 
+    def sweep_expired_attempts(self) -> dict[str, Any]:
+        """Production-compatible batch expiry sweep (invocable by EventBridge or local poller)."""
+        now_ms = int(self._now().timestamp() * 1000)
+        referrals = self.repo.list_referrals()
+        checked = 0
+        expired_ids: list[str] = []
+        for ref in referrals:
+            if ref.status == ReferralStatus.ATTEMPTING and ref.activeAttemptId:
+                checked += 1
+                att = self.repo.get_attempt(ref.activeAttemptId)
+                if att.status == AttemptStatus.PENDING and now_ms >= att.expiresAtEpochMs:
+                    self.tick_referral(ref.referralId)
+                    expired_ids.append(ref.referralId)
+        return {"checked": checked, "expiredCount": len(expired_ids), "cascadedReferralIds": expired_ids}
+
     def accept_attempt(self, attempt_id: str, operator_id: str) -> dict[str, Any]:
         attempt = self.repo.get_attempt(attempt_id)
         facility = self.repo.get_facility(attempt.facilityId)
@@ -459,6 +474,24 @@ class SojournService:
         if referral.status not in {ReferralStatus.CREATED, ReferralStatus.ATTEMPTING, ReferralStatus.CONFIRMED}:
             raise ConflictError(f"Cannot cancel referral in status {referral.status.value}")
 
+        if referral.status == ReferralStatus.CONFIRMED:
+            self.repo.release_confirmed_capacity_tx(
+                referral=referral,
+                new_status=ReferralStatus.CANCELLED,
+                now_iso=now.isoformat(),
+            )
+            self._record_audit(
+                referral_id=referral_id,
+                facility_id=referral.confirmedFacilityId,
+                event_type="REFERRAL_CANCELLED_CAPACITY_RELEASED",
+                actor_type="ATTENDANT",
+                actor_id="helpdesk",
+                summary=f"Confirmed referral cancelled; released {referral.headcount} bed(s)",
+                db_operation="TransactWriteItems(Cancel Confirmed Referral + Restore Facility Beds)",
+                db_outcome="CANCELLED",
+            )
+            return self.repo.get_referral(referral_id)
+
         if referral.activeAttemptId:
             try:
                 self.repo.close_attempt_conditionally(
@@ -554,7 +587,7 @@ class SojournService:
         if cedar_trace.decision != "ALLOW":
             raise PermissionError(f"Operator {operator_id} not authorized for {facility.facilityId}")
 
-        self.repo.mark_referral_status(
+        self.repo.release_confirmed_capacity_tx(
             referral=referral,
             new_status=ReferralStatus.NO_SHOW,
             now_iso=now.isoformat(),
@@ -565,9 +598,9 @@ class SojournService:
             event_type="REFERRAL_NO_SHOW",
             actor_type="OPERATOR",
             actor_id=operator_id,
-            summary="Family did not arrive within arrival window",
+            summary=f"Family did not arrive; released {referral.headcount} bed(s)",
             cedar_trace=cedar_trace,
-            db_operation="UpdateItem(sojourn-referrals)",
+            db_operation="TransactWriteItems(Mark NO_SHOW + Restore Facility Beds)",
             db_outcome="NO_SHOW",
         )
         return self.repo.get_referral(referral_id)

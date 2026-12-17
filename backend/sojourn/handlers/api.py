@@ -320,6 +320,9 @@ def ops_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
                 "facilityCount": len(facilities),
             })
 
+        if method == "POST" and path.rstrip("/") == "/ops/sweep":
+            return _response(200, svc.sweep_expired_attempts())
+
         return _response(404, {"error": "NOT_FOUND", "message": "Route not found"})
     except Exception as exc:
         return _handle_error(exc)

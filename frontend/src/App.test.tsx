@@ -161,9 +161,28 @@ describe('Sojourn Frontend Application', () => {
       expect(screen.getByText('Unmet-Demand & Operations Dashboard')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText('AWS Inspector'));
+    fireEvent.click(screen.getByText('Local Stack Viewer'));
     await waitFor(() => {
-      expect(screen.getByText('Local AWS Stack Inspector')).toBeInTheDocument();
+      expect(screen.getByText('Local Stack & Cedar Execution Viewer')).toBeInTheDocument();
+    });
+  });
+
+  it('displays error banner when referral creation fails', async () => {
+    const baseFetch = globalThis.fetch as ReturnType<typeof vi.fn>;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/referrals') && init?.method === 'POST') {
+        return new Response(JSON.stringify({ message: 'Prohibited personal or medical field rejected' }), { status: 400 });
+      }
+      return baseFetch(input, init);
+    }) as typeof fetch;
+
+    render(<App />);
+    fireEvent.click(screen.getByText('Continue'));
+    fireEvent.click(screen.getByText('Continue'));
+    fireEvent.click(screen.getByText('Request Confirmed Placement'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Prohibited personal or medical field rejected');
     });
   });
 });

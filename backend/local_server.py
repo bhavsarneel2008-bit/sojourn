@@ -177,3 +177,8 @@ async def ops_inspector(request: Request) -> Response:
 @app.post("/ops/reset")
 async def ops_reset(request: Request) -> Response:
     return await _dispatch(request, ops_handler, {})
+
+
+@app.post("/ops/sweep")
+async def ops_sweep(request: Request) -> Response:
+    return await _dispatch(request, ops_handler, {})

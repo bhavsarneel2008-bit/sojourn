@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
@@ -103,6 +104,16 @@ class DynamoDBRepository:
         self.referrals_table = referrals_table
         self.attempts_table = attempts_table
         self.audit_table = audit_table
+        # Moto's in-memory transact_write_items is not thread-safe under concurrent Python threads;
+        # real DynamoDB Local / AWS DynamoDB provides server-side ACID serialization.
+        self._tx_lock = threading.RLock() if endpoint_url is None else None
+
+    def _transact_write(self, items: list[dict[str, Any]]) -> None:
+        if self._tx_lock is not None:
+            with self._tx_lock:
+                self.client.transact_write_items(TransactItems=items)
+        else:
+            self.client.transact_write_items(TransactItems=items)
 
     def ensure_tables(self) -> None:
         existing = set(self.client.list_tables().get("TableNames", []))
@@ -371,8 +382,7 @@ class DynamoDBRepository:
     def start_attempt_tx(self, referral: Referral, attempt: Attempt) -> None:
         """Atomically create an Attempt and point Referral.activeAttemptId to it."""
         try:
-            self.client.transact_write_items(
-                TransactItems=[
+            self._transact_write([
                     {
                         "Put": {
                             "TableName": self.attempts_table,
@@ -404,8 +414,7 @@ class DynamoDBRepository:
                             },
                         }
                     },
-                ]
-            )
+                ])
         except ClientError as exc:
             raise ConflictError(f"Failed to start attempt transaction: {exc}") from exc
 
@@ -420,8 +429,7 @@ class DynamoDBRepository:
     ) -> None:
         """Atomically accept attempt, confirm referral, and decrement facility capacity."""
         try:
-            self.client.transact_write_items(
-                TransactItems=[
+            self._transact_write([
                     {
                         "Update": {
                             "TableName": self.attempts_table,
@@ -485,8 +493,7 @@ class DynamoDBRepository:
                             },
                         }
                     },
-                ]
-            )
+                ])
         except ClientError as exc:
             reasons = [
                 r.get("Code", "Unknown")
@@ -569,6 +576,58 @@ class DynamoDBRepository:
             )
         except ClientError as exc:
             raise ConflictError(f"Referral status transition conflict: {exc}") from exc
+
+    def release_confirmed_capacity_tx(
+        self,
+        referral: Referral,
+        new_status: ReferralStatus,
+        now_iso: str,
+    ) -> None:
+        """Atomically transition a CONFIRMED referral to CANCELLED/NO_SHOW and restore beds."""
+        if not referral.confirmedFacilityId:
+            raise ConflictError("Referral has no confirmedFacilityId to release")
+        try:
+            self._transact_write([
+                {
+                    "Update": {
+                        "TableName": self.referrals_table,
+                        "Key": {"referralId": {"S": referral.referralId}},
+                        "UpdateExpression": (
+                            "SET #st = :new_st, activeAttemptId = :null_val, "
+                            "updatedAt = :now_iso, version = version + :one"
+                        ),
+                        "ConditionExpression": (
+                            "attribute_exists(referralId) AND #st = :confirmed AND version = :ver"
+                        ),
+                        "ExpressionAttributeNames": {"#st": "status"},
+                        "ExpressionAttributeValues": {
+                            ":new_st": {"S": new_status.value},
+                            ":confirmed": {"S": ReferralStatus.CONFIRMED.value},
+                            ":null_val": {"NULL": True},
+                            ":now_iso": {"S": now_iso},
+                            ":ver": {"N": str(referral.version)},
+                            ":one": {"N": "1"},
+                        },
+                    }
+                },
+                {
+                    "Update": {
+                        "TableName": self.facilities_table,
+                        "Key": {"facilityId": {"S": referral.confirmedFacilityId}},
+                        "UpdateExpression": (
+                            "SET verifiedAvailableBeds = verifiedAvailableBeds + :hc, "
+                            "version = version + :one"
+                        ),
+                        "ConditionExpression": "attribute_exists(facilityId)",
+                        "ExpressionAttributeValues": {
+                            ":hc": {"N": str(referral.headcount)},
+                            ":one": {"N": "1"},
+                        },
+                    }
+                },
+            ])
+        except ClientError as exc:
+            raise ConflictError(f"Failed to release capacity transaction: {exc}") from exc
 
     def put_audit_event(self, event: AuditEvent) -> None:
         self.client.put_item(
