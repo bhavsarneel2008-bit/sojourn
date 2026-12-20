@@ -1,0 +1,24 @@
+# Sojourn — Final Release Evidence Reconciliation
+
+1. **Scope & Audit Date:** Final documentation & UI-heading reconciliation for Winter Hacks 2026 on `2026-12-18` (zero backend logic, Cedar policy, API contract, dependency, or launcher changes).
+2. **Repository HEAD & Branch:** `main` at `32d3f78` (`32d3f78695c6470162d68160870f75f7a86eba71`), synced with `origin/main` (`https://github.com/bhavsarneel2008-bit/sojourn`, public).
+3. **Files Inspected:** `README.md`, `ARCHITECTURE.md`, `TEST_RESULTS.md`, `LIMITATIONS.md`, `DEMO_SCRIPT.md`, `DATA_SOURCES.md`, `template.yaml`, `backend/sojourn/*`, `backend/local_server.py`, `frontend/src/components/*.tsx`, `scripts/*.ps1`, `docs/*`.
+4. **Files Modified / Created (Uncommitted):**
+   - Documentation Modified: `DEMO_SCRIPT.md`, `LIMITATIONS.md`, `TEST_RESULTS.md`, `ARCHITECTURE.md`, `docs/WINTER_HACKS_SUBMISSION_READINESS.md`, `docs/WINTER_HACKS_WRITEUP_DRAFT.md`, `docs/WINTER_HACKS_DEMO_SCRIPT.md`, `docs/WINTER_HACKS_DEMO_RUNBOOK.md`.
+   - UI Heading Copy Modified: `frontend/src/components/OpsDashboard.tsx` (`Audit Events Timeline (Zero PII)` → `Audit Events Timeline (Privacy-Minimised)`).
+   - Documentation Created: `docs/FINAL_RELEASE_EVIDENCE_RECONCILIATION.md`.
+5. **Current Test, Build & Security Results (`2026-12-18 18:50 IST`, `.\scripts\run-tests.cmd` / `task-1268`):**
+   - Backend `pytest`: **49 passed, 0 failed, 0 skipped** (`1` Starlette `httpx` warning).
+   - Frontend `Vitest`: **6 passed, 0 failed, 0 skipped** (`2.26s`).
+   - Frontend build (`tsc -b && vite build`): **PASS** (`3.14s`, `2033` modules).
+   - Frontend `npm audit`: **0 vulnerabilities**.
+   - Earlier Windows-native E2E smoke test (`8057`/`5202`, `2026-12-17 23:44 IST` on `32d3f78` code): **PASS** (`LISTENING_PORTS_AFTER_STOP: 0`).
+   - Docker / DynamoDB Local / AWS SAM Local: **BLOCKED** (tools not installed; WSL2 `Wsl/E_ACCESSDENIED`).
+6. **Cedar Implementation Evidence:** Local `cedarpy 4.12.2` (community Rust-backed Python binding, not official AWS SDK, not Amazon Verified Permissions) validates 6 `@id`-tagged policies against `cedar/schema.cedarschema` fail-closed (`test_cedar.py`, `test_audit_regressions.py`).
+7. **Local Persistence & Unverified AWS Boundaries:** Verified locally on ephemeral in-process Moto (`mock_aws`, lost on backend restart). `DYNAMODB_ENDPOINT_URL`, AWS DynamoDB deployment/concurrency, and `template.yaml` (experimental/non-deployment-ready) remain unverified.
+8. **Referral Lifecycle & Timeout Evidence:** `local_server._expiry_worker` sweeps `sweep_expired_attempts()` every `1.0s` independently of browser tabs; `TriageView` also polls `/tick` every `1.5s` while `ATTEMPTING` (`OperatorConsole` `1.5s`, `OpsDashboard`/`AwsInspector` `3.0s`, no `document.hidden` pause or backoff).
+9. **Privacy & Authentication Boundaries:** Minimal-data `CreateReferralRequest` + recursive `FORBIDDEN_PII_FIELDS` rejection + response minimisation (`_redact_referral_for_lookup`, `_redact_attempt_for_lookup`, `_serialize_attempt_for_operator`, `_redact_audit_event_for_ops`) + strict `ipaddress` loopback guard (`_require_local_only`). `X-Operator-Id` is simulated; `GET /referrals/{id}` is unauthenticated.
+10. **Data Provenance & Freshness:** `11` seed facilities (`4` `PUBLIC_LISTING_ONLY` / `UNVERIFIED` excluded; `7` `SIMULATED_OPERATOR` active). Freshness thresholds (`<30m FRESH`, `30–120m AGING`, `120–240m STALE`, `>240m/null BLOCKED`) are application-defined; walking distances (`~Xm (est.)`) are illustrative estimates.
+11. **Remaining Release Blockers (Owner Actions):** (1) Owner review & commit/push of reconciled files, (2) signed-out verification of public GitHub repo URL, (3) `<3 min` YouTube demo recording/upload & signed-out playback check, (4) Winter Hacks form submission before `2026-12-20 midnight IST`.
+12. **Discrepancies Corrected:** Updated stale `TEST_RESULTS.md` (`Observed Verification Summary`, `22` → `49` backend, `3` → `6` frontend), standardised Moto wording (`Ephemeral in-process Moto storage (mock_aws) does not survive backend process restarts`) and removed stale `6 npm vulnerabilities`, aligned `DEMO_SCRIPT.md` & `WINTER_HACKS_DEMO_SCRIPT.md` (`Live Cedar Policy Evidence (AWS Open-Source Cedar)`, explicit simulated `DUSIB Night Shelter NS-584`, `192` spoken words / `160s`), updated `WINTER_HACKS_SUBMISSION_READINESS.md` (`2026-12-18`, 14-commit chronology `8a40dbd`→`32d3f78`, `Local Stack Viewer`, qualified AWS/SAM wording, closed completed repo/test items), expanded `ARCHITECTURE.md`, and updated `OpsDashboard.tsx` heading to `Audit Events Timeline (Privacy-Minimised)`.
+13. **Final Pre-Submission Checklist:** Run `git diff --check`, approve/commit/push, verify public GitHub signed-out, record & upload `<3 min` demo video (`Public`/`Unlisted`), verify video signed-out, submit form.

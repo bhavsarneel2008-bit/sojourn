@@ -26,7 +26,7 @@ Invoke-RestMethod http://127.0.0.1:8001/health
 ```
 Expected: `{"status":"ok","mode":"LOCAL_LAMBDA_ADAPTER_MOTO_DYNAMODB"}`.
 
-> **Important (Moto Persistence):** Do **not** restart the backend mid-recording; Moto is in-process and restarts wipe active referrals.
+> **Important (Ephemeral In-Process Moto Storage):** Do **not** restart the backend mid-recording; ephemeral in-process Moto storage (`mock_aws`) does not survive backend process restarts and restarts wipe active referrals.
 
 ## 3. Pre-Roll Seed Reset
 1. Open `http://127.0.0.1:5173` in a clean browser window (1440×900 or 1366×768).

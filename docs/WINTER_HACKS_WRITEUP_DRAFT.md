@@ -23,11 +23,11 @@ Sojourn uses the **open-source AWS Cedar authorization policy engine locally thr
 ## How We Built It
 - **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Framer Motion, Lucide icons, `qrcode.react`.
 - **Backend:** Python 3.12, FastAPI local Lambda API adapter (`local_server.py`), AWS Lambda-compatible handlers (`sojourn/handlers/api.py`), Pydantic v2 domain models, `boto3` repository using `TransactWriteItems` & `ConditionExpression`s—tested locally against in-process Moto (`mock_aws`), with `DYNAMODB_ENDPOINT_URL` / AWS DynamoDB unverified.
-- **Verification:** 45 backend `pytest` tests (lifecycle, Cedar, concurrency, idempotency, Milestone 1 & 2 audits), 6 frontend `Vitest` tests, `tsc -b && vite build`, `0` `npm audit` vulnerabilities, and Windows-native E2E smoke tests.
+- **Verification:** 49 backend `pytest` tests (lifecycle, Cedar, concurrency, idempotency, Milestone 1–3C.2 audits), 6 frontend `Vitest` tests, `tsc -b && vite build`, `0` `npm audit` vulnerabilities, and Windows-native E2E smoke tests.
 
 ## Privacy & Limitations
 - **Privacy:** Sojourn does not request names, contact details, government identification numbers, or medical records. It collects only the minimum accommodation requirements needed for the referral workflow, recursively rejects explicit forbidden fields (`aadhaar`, `abha`, `uid`, `uhid`, `diagnosis`, `phone`, `mobile`, `email`), redacts `referralCode` prior to confirmation, and strips group-composition/session fields from referral responses.
-- **Local Demo Boundaries:** All operator identities (`op-*`), bed counts, and acceptances are **simulated**; 4 historical public listings remain `PUBLIC_LISTING_ONLY` and excluded; walking distances are illustrative estimates; Moto storage does not persist across backend restarts; DynamoDB Local (`DYNAMODB_ENDPOINT_URL`) and real AWS DynamoDB concurrency/deployment remain unverified.
+- **Local Demo Boundaries:** All operator identities (`op-*`), bed counts, and acceptances are **simulated**; 4 historical public listings remain `PUBLIC_LISTING_ONLY` and excluded; walking distances are illustrative estimates; ephemeral in-process Moto storage (`mock_aws`) does not survive backend process restarts; DynamoDB Local (`DYNAMODB_ENDPOINT_URL`) and real AWS DynamoDB concurrency and deployment remain unverified.
 
 ## AI Tooling & Credits
 - **AI Engineering Assistance:** Antigravity (Google Deepmind agentic coding assistant) for architecture review, implementation, test authoring, and reliability/data-integrity auditing.

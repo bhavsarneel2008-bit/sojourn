@@ -144,7 +144,7 @@ export const OpsDashboard: React.FC<Props> = ({ lang, facilities }) => {
 
       {/* Vertical Audit Timeline */}
       <div className="rounded-2xl bg-white border border-[#E5E0D8] p-6 space-y-4 shadow-editorial">
-        <h3 className="text-base font-semibold text-[#111110]">Audit Events Timeline (Zero PII)</h3>
+        <h3 className="text-base font-semibold text-[#111110]">Audit Events Timeline (Privacy-Minimised)</h3>
         {events.length === 0 ? (
           <p className="text-sm text-[#57534E] py-4">
             No audit events recorded yet. Submit a referral to inspect live transitions.
